@@ -48,6 +48,11 @@ namespace TraduSaga.Processing.TextProcessing
                 || IsStrictPrefix(text, _confirmedText)
                 || AreSimilar(text, _confirmedText));
 
+        public bool IsSpeakerChangeForConfirmed(string text, string? confirmedSpeaker, string? observedSpeaker) =>
+            AreEquivalent(text, _confirmedText)
+            && !string.IsNullOrWhiteSpace(observedSpeaker)
+            && !string.Equals(confirmedSpeaker, observedSpeaker, StringComparison.Ordinal);
+
         public ProgressiveTextCandidateUpdate<T> Observe(string text, T? result, TimeSpan elapsed)
         {
             if (string.IsNullOrWhiteSpace(text))

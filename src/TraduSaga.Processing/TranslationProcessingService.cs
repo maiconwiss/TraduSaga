@@ -54,6 +54,7 @@ namespace TraduSaga.Processing
         private IScreenCapturer _onceTimeCapturer;
 
         private long _lastTranslatedTextTicks;
+        private readonly RecentTranslationCache _recentTranslations = new RecentTranslationCache();
 
         private const float MIN_SCORE_THRESHOLD = 2.1f;
         
@@ -144,6 +145,7 @@ namespace TraduSaga.Processing
             TextDetectionResult readyCandidate = null;
             Guid readyCandidateIterationId = Guid.Empty;
             Guid pendingIterationId = Guid.Empty;
+            string confirmedSpeakerText = null;
             int clearTextDelayMs = _textProcessingConfiguration.AutoClearTexts
                 ? (int)_textProcessingConfiguration.AutoClearTextsDelayMs * -1
                 : int.MaxValue * -1;
@@ -264,6 +266,18 @@ namespace TraduSaga.Processing
                             continue;
                         }
 
+                        if (progressiveCandidate.IsSpeakerChangeForConfirmed(
+                            primaryDetected.ValidatedText, confirmedSpeakerText, primaryDetected.SpeakerText))
+                        {
+                            if (!PublishSpeakerChange(primaryDetected.ValidatedText, primaryDetected.SpeakerText))
+                            {
+                                activeTranslationTasks.Add(TranslateTextAsync(primaryDetected.ValidatedText, Guid.NewGuid(), primaryDetected.SpeakerText));
+                            }
+
+                            confirmedSpeakerText = primaryDetected.SpeakerText;
+                            continue;
+                        }
+
                         if (progressiveCandidate.IsDuplicateOfConfirmed(primaryDetected.ValidatedText))
                         {
                             continue;
@@ -284,6 +298,7 @@ namespace TraduSaga.Processing
                         {
                             if (candidateUpdate.Result != null)
                             {
+                                confirmedSpeakerText = candidateUpdate.Result.SpeakerText;
                                 activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId, candidateUpdate.Result.SpeakerText));
                             }
 
@@ -479,10 +494,17 @@ namespace TraduSaga.Processing
                 return;
             }
 
+            if (_recentTranslations.TryGetDisplayText(text, speakerText, out var cachedDisplayText))
+            {
+                _chatTextMediator.SendText(cachedDisplayText, true);
+                return;
+            }
+
             var (translation, displayedTranslation) = await TranslationOutputPipeline.TranslateAsync(
                 text, speakerText, dialogue => translatorContext.Translator.TranslateTextAsync(dialogue)).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(translation) && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
             {
+                _recentTranslations.Store(text, translation);
                 Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
                 TranslationOutputPipeline.Publish(translation, displayedTranslation,
                     displayed => _chatTextMediator.SendText(displayed, true),
@@ -503,6 +525,17 @@ namespace TraduSaga.Processing
                     _logger.LogError(ex, "Failed to raise translated-with-original event");
                 }
             }
+        }
+
+        private bool PublishSpeakerChange(string text, string speakerText)
+        {
+            if (!_recentTranslations.TryGetDisplayText(text, speakerText, out var displayText))
+            {
+                return false;
+            }
+
+            _chatTextMediator.SendText(displayText, true);
+            return true;
         }
 
         private int GetIterationDelayMs(IterationType lastIterationType, bool withSequentialText)
@@ -564,6 +597,8 @@ namespace TraduSaga.Processing
 
         private void TranslationConfigurationOnPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            _recentTranslations.Clear();
+
             if (e.PropertyName == nameof(_translationConfiguration.TranslateFromLang))
             {
                 _engines = InitializeEngines();

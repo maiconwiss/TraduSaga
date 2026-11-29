@@ -56,6 +56,20 @@ public class ProgressiveTextCandidateTests
     }
 
     [Fact]
+    public void IsSpeakerChangeForConfirmed_RequiresSameDialogueAndANewNonEmptySpeaker()
+    {
+        var candidate = new ProgressiveTextCandidate<string>();
+        candidate.Observe("A complete sentence.", "first", TimeSpan.Zero);
+        candidate.Observe("A complete sentence.", "repeat", TimeSpan.FromMilliseconds(100));
+
+        Assert.True(candidate.IsSpeakerChangeForConfirmed("A complete sentence.", "Mage", "Guard"));
+        Assert.False(candidate.IsSpeakerChangeForConfirmed("A complete", "Mage", "Guard"));
+        Assert.False(candidate.IsSpeakerChangeForConfirmed("A different sentence.", "Mage", "Guard"));
+        Assert.False(candidate.IsSpeakerChangeForConfirmed("A complete sentence.", "Mage", ""));
+        Assert.False(candidate.IsSpeakerChangeForConfirmed("A complete sentence.", "Mage", "Mage"));
+    }
+
+    [Fact]
     public void Observe_IgnoresAFragmentWithAutoAddedEndPunctuationAfterConfirmation()
     {
         var candidate = new ProgressiveTextCandidate<string>();
