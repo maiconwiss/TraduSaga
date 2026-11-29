@@ -37,7 +37,7 @@ namespace TraduSaga.Processing.TextProcessing
                     dialogue.Add(dialogueWords.Count == line.Words.Count ? line.Text : JoinWords(dialogueWords, removeSpaces));
             }
 
-            return (dialogue.ToArray(), string.Join(" ", speaker));
+            return (dialogue.ToArray(), string.Join(removeSpaces ? string.Empty : " ", speaker));
         }
 
         private static string JoinWords(IReadOnlyList<string> words, bool removeSpaces)

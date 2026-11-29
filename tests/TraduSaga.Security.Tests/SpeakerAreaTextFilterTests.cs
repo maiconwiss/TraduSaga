@@ -69,24 +69,30 @@ public class SpeakerAreaTextFilterTests
     }
 
     [Fact]
-    public void Split_WhenLanguageRemovesSpaces_PreservesChineseAndJapaneseText()
+    public void Split_WhenLanguageRemovesSpaces_PreservesCjkTextAcrossLabelLines()
     {
         var lines = new[]
         {
-            new OcrTextLine("名前話し", new[]
+            new OcrTextLine("\u540D", new[]
             {
-                new OcrTextWord("名", new RectangleF(0, 0, 10, 12)),
-                new OcrTextWord("前", new RectangleF(11, 0, 10, 12)),
-                new OcrTextWord("話", new RectangleF(22, 0, 10, 12)),
-                new OcrTextWord("し", new RectangleF(33, 0, 10, 12))
+                new OcrTextWord("\u540D", new RectangleF(0, 0, 10, 12))
+            }),
+            new OcrTextLine("\u524D", new[]
+            {
+                new OcrTextWord("\u524D", new RectangleF(0, 15, 10, 12))
+            }),
+            new OcrTextLine("\u8A71\u3057", new[]
+            {
+                new OcrTextWord("\u8A71", new RectangleF(0, 50, 10, 12)),
+                new OcrTextWord("\u3057", new RectangleF(11, 50, 10, 12))
             })
         };
 
         var (dialogue, speaker) = SpeakerAreaTextFilter.Split(
-            lines, new RectangleF(100, 200, 400, 200), new RectangleF(100, 200, 22, 20), true);
+            lines, new RectangleF(100, 200, 400, 200), new RectangleF(100, 198, 12, 30), true);
 
-        Assert.Equal("名前", speaker);
-        Assert.Equal(new[] { "話し" }, dialogue);
+        Assert.Equal("\u540D\u524D", speaker);
+        Assert.Equal(new[] { "\u8A71\u3057" }, dialogue);
     }
 
     [Fact]
