@@ -1,3 +1,5 @@
+[PT](HISTORIA-DO-PROJETO.md) | [EN](HISTORIA-DO-PROJETO.en.md) | [ES](HISTORIA-DO-PROJETO.es.md)
+
 # A história por trás do TraduSaga
 
 ## Como tudo começou

@@ -1,3 +1,5 @@
+[PT](CONTRIBUTING.md) | [EN](CONTRIBUTING.en.md) | [ES](CONTRIBUTING.es.md)
+
 # Como Contribuir
 
 ## Fluxo de contribuição

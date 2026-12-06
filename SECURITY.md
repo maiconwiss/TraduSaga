@@ -1,3 +1,5 @@
+[PT](SECURITY.md) | [EN](SECURITY.en.md) | [ES](SECURITY.es.md)
+
 # Política de Segurança
 
 ## Reportar uma vulnerabilidade

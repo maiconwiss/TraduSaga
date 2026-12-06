@@ -1,3 +1,5 @@
+[PT](README.md) | [EN](README.en.md) | [ES](README.es.md)
+
 <p align="center">
   <img src="src/TraduSaga/Resources/Icons/logo_full.png" alt="Logo do TraduSaga" width="240">
 </p>

@@ -1,3 +1,5 @@
+[PT](PRIVACY.md) | [EN](PRIVACY.en.md) | [ES](PRIVACY.es.md)
+
 # Política de Privacidade — TraduSaga
 
 **Status:** rascunho baseado em inspeção estática do código no checkout `main` em 2026-11-21 (commit `9b794fd0298cf330495fce65a3bd8d4859b376f4`). Deve ser revisado pelo mantenedor antes de ser tratado como declaração definitiva.
