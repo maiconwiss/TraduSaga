@@ -1,3 +1,5 @@
+[PT](CODE_OF_CONDUCT.md) | [EN](CODE_OF_CONDUCT.en.md) | [ES](CODE_OF_CONDUCT.es.md)
+
 # Código de Conduta
 
 ## Nosso compromisso
