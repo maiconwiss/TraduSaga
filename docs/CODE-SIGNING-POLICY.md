@@ -1,3 +1,5 @@
+[PT](CODE-SIGNING-POLICY.md) | [EN](CODE-SIGNING-POLICY.en.md) | [ES](CODE-SIGNING-POLICY.es.md)
+
 # Code signing policy
 
 **Status:** o projeto está em processo de submissão à SignPath Foundation. Ainda não há workflow de assinatura SignPath nos arquivos deste checkout.
