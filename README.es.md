@@ -42,7 +42,7 @@ La imagen compara el diálogo original en inglés con la versión en portugués 
 
 ## Instalación y uso
 
-El paquete oficial para Windows x64 está disponible en [Descargas](#downloads). Comprueba el release y el SHA-256 publicado antes de usar el archivo.
+El paquete oficial para Windows x64 está disponible en [Descargas](#descargas). Comprueba el release y el SHA-256 publicado antes de usar el archivo.
 
 El uso previsto consiste en seleccionar los idiomas de origen y destino, elegir un proveedor de traducción, permitir o denegar el envío de texto a ese proveedor, configurar OCR/TTS e iniciar la captura y la traducción. La interfaz puede solicitar autorización de Windows para instalar paquetes de idioma OCR/TTS; esta operación instala capacidades oficiales de Windows y requiere elevación.
 
