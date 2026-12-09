@@ -26,7 +26,8 @@ namespace TraduSaga.Utils
             new CultureInfo("en-US"),
             new CultureInfo("ru-RU"),
             new CultureInfo("zh-CN"),
-            new CultureInfo("pt-BR")
+            new CultureInfo("pt-BR"),
+            new CultureInfo("es-ES")
         };
 
         private const string LocalizationSourcePrefix = "Resources/Localization/lang.";
@@ -78,13 +79,17 @@ namespace TraduSaga.Utils
             }
 
             var source = $"{LocalizationSourcePrefix}{cultureInfo.Name}.xaml";
+            var sourceUri = new Uri($"/TraduSaga;component/{source}", UriKind.Relative);
             var currentDictionary = ResourceDictionaryHelper.FindBySource(resources, LocalizationSourcePrefix);
-            if (currentDictionary == null || currentDictionary.Source?.OriginalString == source)
+            var currentSource = currentDictionary?.Source?.OriginalString;
+            if (currentDictionary == null
+                || currentSource == source
+                || currentSource == sourceUri.OriginalString)
             {
                 return;
             }
 
-            var newDictionary = new ResourceDictionary() { Source = new Uri(source, UriKind.Relative) };
+            var newDictionary = new ResourceDictionary() { Source = sourceUri };
             if (ResourceDictionaryHelper.TryReplace(resources, currentDictionary, newDictionary))
             {
                 NotifyChangedValues();

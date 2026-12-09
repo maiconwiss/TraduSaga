@@ -186,4 +186,5 @@
     <system:String x:Key="Str.App.NativeComponentsError">Необходимый системный компонент отсутствует или не прошел проверку целостности. Восстановите приложение перед повторным запуском.</system:String>
     <system:String x:Key="Str.App.ConfigurationError">TraduSaga не удалось безопасно прочитать сохраненную конфигурацию. Исходный файл сохранен. Создайте его резервную копию или удалите перед повторным запуском.</system:String>
 
+    <system:String x:Key="Str.Settings.InterfaceLanguage">Язык интерфейса</system:String>
 </ResourceDictionary>

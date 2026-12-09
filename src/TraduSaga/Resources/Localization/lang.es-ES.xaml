@@ -1,0 +1,189 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:system="clr-namespace:System;assembly=System.Runtime">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="lang.en-US.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- General -->
+    <system:String x:Key="Str.Login">Iniciar sesión</system:String>
+    <system:String x:Key="Str.Password">Contraseña</system:String>
+    <system:String x:Key="Str.ExitConfirmation" xml:space="preserve">¿Quieres cerrar TraduSaga?&#13;Puedes minimizar esta ventana de configuración; la aplicación seguirá disponible desde el icono de la bandeja del sistema.</system:String>
+    <system:String x:Key="Str.ExitConfirmationCaption">Confirmar salida</system:String>
+
+    <!-- Titles -->
+    <system:String x:Key="Str.Title.SettingWindow" xml:space="preserve">Configuración - TraduSaga</system:String>
+
+    <!-- Notifications -->
+
+    <!-- Tray -->
+    <system:String x:Key="Str.Tray.ShowHideSettings">Mostrar/ocultar configuración</system:String>
+    <system:String x:Key="Str.Tray.ShowHideTranslation">Mostrar/ocultar traducción</system:String>
+    <system:String x:Key="Str.Tray.Exit">Salir</system:String>
+
+    <!-- Chat -->
+    <system:String x:Key="Str.Chat.SettingsOpened">Cierra la configuración para iniciar la traducción</system:String>
+    <system:String x:Key="Str.Chat.WindowLocked">Se ha bloqueado la ventana de traducción</system:String>
+    <system:String x:Key="Str.Chat.WindowUnlocked">Se ha desbloqueado la ventana de traducción</system:String>
+
+    <!-- Language settings -->
+    <system:String x:Key="Str.LangSettings.SourceLang">Idioma de origen</system:String>
+    <system:String x:Key="Str.LangSettings.TranslationLang">Idioma de traducción</system:String>
+    <system:String x:Key="Str.LangSettings.YandexApiKey">Clave de API de Yandex</system:String>
+    <system:String x:Key="Str.LangSettings.DeeplApiKey">Clave de API de DeepL</system:String>
+    <system:String x:Key="Str.LangSettings.PrivacyHeading">Privacidad de la traducción</system:String>
+    <system:String x:Key="Str.LangSettings.PrivacyDescription">El texto de la pantalla solo se envía a los proveedores que autorices a continuación.</system:String>
+    <system:String x:Key="Str.LangSettings.AllowGoogleConsent">Permitir Google</system:String>
+    <system:String x:Key="Str.LangSettings.AllowDeeplConsent">Permitir DeepL</system:String>
+    <system:String x:Key="Str.LangSettings.AllowYandexConsent">Permitir Yandex</system:String>
+    <system:String x:Key="Str.LangSettings.ForgetConsent">Olvidar</system:String>
+    <system:String x:Key="Str.LangSettings.ConsentUnknown">Sin decidir</system:String>
+    <system:String x:Key="Str.LangSettings.ConsentDenied">Bloqueado</system:String>
+    <system:String x:Key="Str.LangSettings.ConsentGranted">Permitido</system:String>
+    <system:String x:Key="Str.LangSettings.SaveApiKey">Guardar clave</system:String>
+    <system:String x:Key="Str.LangSettings.RevealApiKey">Mostrar</system:String>
+    <system:String x:Key="Str.LangSettings.HideApiKey">Ocultar</system:String>
+    <system:String x:Key="Str.LangSettings.DeleteApiKey">Eliminar</system:String>
+    <system:String x:Key="Str.LangSettings.ApiKeyConfigured">Configurada</system:String>
+    <system:String x:Key="Str.LangSettings.ApiKeyNotConfigured">No configurada</system:String>
+    <system:String x:Key="Str.LangSettings.ApiKeyEntryRequired">Introduce una clave de API antes de guardarla.</system:String>
+    <system:String x:Key="Str.LangSettings.DeleteApiKeyQuestion">¿Quieres eliminar esta clave de API? Tendrás que volver a introducirla para usar este proveedor.</system:String>
+    <system:String x:Key="Str.LangSettings.DeleteApiKeyTitle">Eliminar clave de API</system:String>
+    <system:String x:Key="Str.LangSettings.Translator">Traductor</system:String>
+    <system:String x:Key="Str.LangSettings.Voices">Voces</system:String>
+    <system:String x:Key="Str.Consent.Title">¿Enviar el texto de la pantalla a {0}?</system:String>
+    <system:String x:Key="Str.Consent.Explanation">El texto reconocido en la pantalla se enviará a {0} para traducirlo. No se enviará ningún texto hasta que autorices a este proveedor. Puedes cambiar esta decisión en la configuración.</system:String>
+    <system:String x:Key="Str.Consent.PrivacyPolicy">Leer la política de privacidad de {0}</system:String>
+    <system:String x:Key="Str.Consent.Allow">Permitir</system:String>
+    <system:String x:Key="Str.Consent.Deny">No permitir</system:String>
+    <system:String x:Key="Str.Consent.Cancel">Cancelar</system:String>
+    <system:String x:Key="Str.LangSettings.TtsSystem">Sistema de conversión de texto a voz</system:String>
+
+    <!-- Hotkey descriptions -->
+    <system:String x:Key="Str.Hotkeys.ChatVisibility">Mostrar/ocultar la ventana de traducción</system:String>
+    <system:String x:Key="Str.Hotkeys.SettingsVisibility">Abrir/cerrar la ventana de configuración</system:String>
+    <system:String x:Key="Str.Hotkeys.SelectArea">Seleccionar el área de captura de pantalla</system:String>
+    <system:String x:Key="Str.Hotkeys.SelectSpeakerArea">Seleccionar el área del nombre del hablante*</system:String>
+    <system:String x:Key="Str.Hotkeys.ClearSpeakerArea">Borrar el área del nombre del hablante</system:String>
+    <system:String x:Key="Str.Hotkeys.SpeakerAreaConfigured">El área del nombre del hablante está configurada.</system:String>
+    <system:String x:Key="Str.Hotkeys.SpeakerAreaNotConfigured">El área del nombre del hablante no está configurada.</system:String>
+    <system:String x:Key="Str.Hotkeys.SpeakerAreaMustFit">El área del nombre del hablante debe estar dentro del área de captura principal.</system:String>
+    <system:String x:Key="Str.Hotkeys.SelectMainAreaFirst">Selecciona primero el área de captura principal.</system:String>
+    <system:String x:Key="Str.Hotkeys.SpeakerAreaNeedsSelection">El área de captura principal ha cambiado. Vuelve a seleccionar el área del nombre del hablante.</system:String>
+    <system:String x:Key="Str.Hotkeys.SpeakerAreaInstructions">* Para separar el nombre del hablante del diálogo: 1) selecciona primero el área de captura principal; 2) usa el atajo «Seleccionar el área del nombre del hablante*» de esta lista y marca el nombre dentro del área principal; 3) inicia la traducción. Si cambias el área principal, vuelve a seleccionar el área del nombre. Este ajuste es opcional.</system:String>
+    <system:String x:Key="Str.Hotkeys.OnOffTranslation">Activar/desactivar la traducción</system:String>
+    <system:String x:Key="Str.Hotkeys.ShowSelectArea">Mostrar el área de captura seleccionada</system:String>
+    <system:String x:Key="Str.Hotkeys.OnceTranslate">Seleccionar un área y traducir el texto una vez</system:String>
+    <system:String x:Key="Str.Hotkeys.WindowChangeStyle">Bloquear/desbloquear la ventana de traducción</system:String>
+    <system:String x:Key="Str.Hotkeys.SettingsShowHelp">Pulsa «{0}» para abrir la configuración</system:String>
+    <system:String x:Key="Str.Hotkeys.SelectAreaHelp">Pulsa «{0}» para seleccionar el área de detección</system:String>
+    <system:String x:Key="Str.Hotkeys.OnTranslationHelp">Pulsa «{0}» para iniciar la traducción</system:String>
+    <system:String x:Key="Str.Hotkeys.GeneralHelp">Para controlar la aplicación, usa el menú contextual de la bandeja del sistema o estos atajos de teclado:</system:String>
+    <system:String x:Key="Str.Hotkeys.ChatVisibilityHelp">Pulsa «{0}» para mostrar u ocultar la ventana de traducción</system:String>
+
+    <!-- Appearance settings -->
+    <system:String x:Key="Str.AppearanceSettings.WindowColor">Color de la ventana</system:String>
+    <system:String x:Key="Str.AppearanceSettings.FontColor">Color del texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.FontSize">Tamaño del texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Bold">Negrita</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ExcludeFromCaptue">Excluir de la captura</system:String>
+    <system:String x:Key="Str.AppearanceSettings.LineSpacing">Interlineado</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowOpacity">Opacidad de la ventana</system:String>
+    <system:String x:Key="Str.AppearanceSettings.FontSizePanelCaption">Cambiar el tamaño del texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowColorPanelCaption">Cambiar el color de la ventana</system:String>
+    <system:String x:Key="Str.AppearanceSettings.FontColorPanelCaption">Cambiar el color del texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.HexColor">Hexadecimal</system:String>
+    <system:String x:Key="Str.AppearanceSettings.InvalidHexColor">Introduce un color hexadecimal válido con seis dígitos RGB.</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Eyedropper">Capturar un color de la pantalla</system:String>
+    <system:String x:Key="Str.AppearanceSettings.EyedropperInstruction">Mueve el cursor sobre el color que quieras y haz clic para capturarlo. Pulsa Esc para cancelar.</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ScreenSampleUnavailable">No se ha podido leer el color de la pantalla. Usa la paleta o introduce un color hexadecimal.</system:String>
+    <system:String x:Key="Str.AppearanceSettings.KeepFormatting">Mantener el formato del texto de origen</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Left">Alinear el texto a la izquierda</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Center">Centrar el texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Right">Alinear el texto a la derecha</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Justify">Justificar el texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Borrar la ventana automáticamente</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">tras un periodo de inactividad</system:String>
+    <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
+
+    <!-- OCR settings -->
+    <system:String x:Key="Str.OcrSettings.WindowsOcr">OCR de Windows</system:String>
+    <system:String x:Key="Str.OcrSettings.WindowsOcrDesc" xml:space="preserve">Solución de OCR nativa de Microsoft. Funciona bien con fondos y tipografías complejos.&#13;&lt;Bold&gt;Impacto en el rendimiento:&lt;/Bold&gt; bajo</system:String>
+    <system:String x:Key="Str.OcrSettings.WindowsOcrDesc2">Puede que tengas que instalar paquetes de idioma adicionales</system:String>
+
+    <!-- About window -->
+    <system:String x:Key="Str.About.Authors">Autor: Maicon Wissmann</system:String>
+    <system:String x:Key="Str.About.ProjectPage">Página del proyecto</system:String>
+    <system:String x:Key="Str.About.ReportIssue">Informar de un problema</system:String>
+    <system:String x:Key="Str.Update.Available">Actualización disponible: {0} → {1}</system:String>
+    <system:String x:Key="Str.Update.Download">Descargar</system:String>
+    <system:String x:Key="Str.Update.Dismiss">Descartar</system:String>
+
+    <!-- Navigation menu -->
+    <system:String x:Key="Str.Navigation.Languages">Idiomas</system:String>
+    <system:String x:Key="Str.Navigation.Appearance">Apariencia</system:String>
+    <system:String x:Key="Str.Navigation.Ocr">Reconocimiento de texto</system:String>
+    <system:String x:Key="Str.Navigation.HotKeys">Atajos de teclado</system:String>
+
+    <!-- Languages -->
+    <system:String x:Key="Str.Languages.English">Inglés</system:String>
+    <system:String x:Key="Str.Languages.Russian">Ruso</system:String>
+    <system:String x:Key="Str.Languages.Japanese">Japonés</system:String>
+    <system:String x:Key="Str.Languages.Korean">Coreano</system:String>
+    <system:String x:Key="Str.Languages.Chinese">Chino (simplificado)</system:String>
+    <system:String x:Key="Str.Languages.Italian">Italiano</system:String>
+    <system:String x:Key="Str.Languages.French">Francés</system:String>
+    <system:String x:Key="Str.Languages.German">Alemán</system:String>
+    <system:String x:Key="Str.Languages.Spanish">Español</system:String>
+    <system:String x:Key="Str.Languages.Portuguese">Portugués</system:String>
+    <system:String x:Key="Str.Languages.Vietnamese">Vietnamita</system:String>
+    <system:String x:Key="Str.Languages.Turkish">Turco</system:String>
+    <system:String x:Key="Str.Languages.Thai">Tailandés</system:String>
+    <system:String x:Key="Str.Languages.Arabic">Árabe</system:String>
+    <system:String x:Key="Str.Languages.Greek">Griego</system:String>
+    <system:String x:Key="Str.Languages.PortugueseBrazil">Portugués (Brasil)</system:String>
+    <system:String x:Key="Str.Languages.Polish">Polaco</system:String>
+    <system:String x:Key="Str.Languages.Belarusian">Bielorruso</system:String>
+    <system:String x:Key="Str.Languages.Persian">Persa</system:String>
+    <system:String x:Key="Str.Languages.Indonesian">Indonesio</system:String>
+    <system:String x:Key="Str.Languages.Bulgarian">Búlgaro</system:String>
+    <system:String x:Key="Str.Languages.Czech">Checo</system:String>
+    <system:String x:Key="Str.Languages.Danish">Danés</system:String>
+    <system:String x:Key="Str.Languages.Estonian">Estonio</system:String>
+    <system:String x:Key="Str.Languages.Finnish">Finés</system:String>
+    <system:String x:Key="Str.Languages.Hungarian">Húngaro</system:String>
+    <system:String x:Key="Str.Languages.Lithuanian">Lituano</system:String>
+    <system:String x:Key="Str.Languages.Latvian">Letón</system:String>
+    <system:String x:Key="Str.Languages.Dutch">Neerlandés</system:String>
+    <system:String x:Key="Str.Languages.Romanian">Rumano</system:String>
+    <system:String x:Key="Str.Languages.Slovak">Eslovaco</system:String>
+    <system:String x:Key="Str.Languages.Slovenian">Esloveno</system:String>
+    <system:String x:Key="Str.Languages.Swedish">Sueco</system:String>
+    <system:String x:Key="Str.Languages.Ukrainian">Ucraniano</system:String>
+
+    <!-- Dialog stages -->
+    <system:String x:Key="Str.Stages.CheckLangPack">Comprobando si el paquete de idioma está instalado...</system:String>
+    <system:String x:Key="Str.Stages.OCRLangPackQuestion" xml:space="preserve">Windows no tiene instalado el reconocimiento de texto (OCR) para el idioma «{0}».&#13;¿Quieres instalarlo ahora?</system:String>
+    <system:String x:Key="Str.Stages.TTSLangPackQuestion" xml:space="preserve">Windows no tiene instalada la conversión de texto a voz (TTS) para el idioma «{0}».&#13;¿Quieres instalarla ahora?</system:String>
+    <system:String x:Key="Str.Stages.InstallationLangPack">Instalando el paquete de idioma...</system:String>
+    <system:String x:Key="Str.Stages.LangPackInstalledRestart">Se ha instalado el paquete de idioma. Reinicia el equipo.</system:String>
+    <system:String x:Key="Str.Stages.LangPackInstalledTtsRestart" xml:space="preserve">Se ha instalado el paquete de idioma.&#13;Si la conversión de texto a voz no funciona, prueba a reiniciar la aplicación.</system:String>
+    <system:String x:Key="Str.Stages.InstallationLangError">No se ha podido instalar el paquete: «{0}»</system:String>
+    <system:String x:Key="Str.Stages.CheckLangPackError" xml:space="preserve">Se ha producido un error inesperado al comprobar las características opcionales de Windows.&#13;Comprueba que la aplicación se esté ejecutando como administrador.</system:String>
+    <system:String x:Key="Str.Stages.SwitchLanguage">Cambiando el idioma...</system:String>
+    <system:String x:Key="Str.Stages.SwitchLanguageError">No se ha podido cambiar el idioma: «{0}»</system:String>
+    <system:String x:Key="Str.Stages.TtsNotSupportLanguageTemplate">{0} «{1}» no admite el idioma «{2}»</system:String>
+
+    <!-- Buttons -->
+    <system:String x:Key="Str.Button.ShowText">Mostrar un ejemplo de texto</system:String>
+    <system:String x:Key="Str.Button.Apply">Aplicar</system:String>
+    <system:String x:Key="Str.Button.Cancel">Cancelar</system:String>
+    <system:String x:Key="Str.Button.Ok">Aceptar</system:String>
+
+    <system:String x:Key="Str.UnhandledError">Se ha producido un error inesperado:&#13;&#13;{0}&#13;&#13;La aplicación seguirá ejecutándose, aunque algunas funciones podrían no funcionar correctamente. Consulta el archivo de registro para ver los detalles.</system:String>
+    <system:String x:Key="Str.App.ErrorTitle">Error</system:String>
+    <system:String x:Key="Str.App.NativeComponentsError">Falta un componente nativo necesario o no se ha podido verificar su integridad. Repara la aplicación antes de volver a iniciarla.</system:String>
+    <system:String x:Key="Str.App.ConfigurationError">TraduSaga no ha podido leer la configuración guardada de forma segura. Se ha conservado el archivo original. Haz una copia de seguridad o elimínalo antes de volver a iniciar la aplicación.</system:String>
+    <system:String x:Key="Str.Settings.InterfaceLanguage">Idioma de la interfaz</system:String>
+</ResourceDictionary>

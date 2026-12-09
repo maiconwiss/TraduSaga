@@ -180,4 +180,5 @@
     <system:String x:Key="Str.App.ErrorTitle">Erro</system:String>
     <system:String x:Key="Str.App.NativeComponentsError">Um componente nativo necessário está ausente ou falhou na verificação de integridade. Repare o aplicativo antes de reiniciá-lo.</system:String>
     <system:String x:Key="Str.App.ConfigurationError">O TraduSaga não conseguiu ler com segurança a configuração salva. O arquivo original foi preservado. Faça backup ou remova-o antes de reiniciar.</system:String>
+    <system:String x:Key="Str.Settings.InterfaceLanguage">Idioma do aplicativo</system:String>
 </ResourceDictionary>
