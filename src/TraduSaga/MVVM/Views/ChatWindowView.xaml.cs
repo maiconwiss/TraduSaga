@@ -1,5 +1,7 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Documents;
@@ -23,6 +25,7 @@ namespace TraduSaga.MVVM.Views
 
         private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
         private bool _restoringGeometry;
+        private ChatWindowConfiguration _configuration;
 
         public ChatWindowView()
         {
@@ -51,20 +54,18 @@ namespace TraduSaga.MVVM.Views
 
         private void AppendTextBlock(string text, TextTypes textType)
         {
-            if (string.IsNullOrEmpty(text))
+            var translationWidth = textType == TextTypes.Translation && _configuration.TextShadowEnabled
+                ? GetTranslationTextWidth()
+                : 0;
+            var block = ChatTextBlockFactory.Create(text, textType, GetRunInstance(textType), _configuration,
+                translationWidth, fontTextBlockInstance.LineHeight, fontTextBlockInstance.TextAlignment);
+            if (block == null)
+            {
                 return;
+            }
 
             rtbChat.CaretPosition = rtbChat.CaretPosition.DocumentEnd;
-
-            var paragraph = new Paragraph { LineHeight = fontTextBlockInstance.LineHeight, TextAlignment = fontTextBlockInstance.TextAlignment};
-            var lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-            for (var i = 0; i < lines.Length; i++)
-            {
-                if (i > 0)
-                    paragraph.Inlines.Add(new LineBreak());
-                paragraph.Inlines.Add(GetRunInstance(textType).Clone(lines[i]));
-            }
-            rtbChat.Document.Blocks.Add(paragraph);
+            rtbChat.Document.Blocks.Add(block);
 
             rtbChat.ScrollToEnd();
         }
@@ -101,9 +102,98 @@ namespace TraduSaga.MVVM.Views
 
             viewModel.Model.ChatItemAdded += ModelOnChatItemAdded;
             viewModel.Model.ChatFirstItemsRemoved += ModelOnChatFirstItemsRemoved;
-            viewModel.Model.Configuration.ExcludeFromCaptueChanged += Configuration_ExcludeFromCaptueChanged;
+            _configuration = viewModel.Model.Configuration;
+            _configuration.ExcludeFromCaptueChanged += Configuration_ExcludeFromCaptueChanged;
+            _configuration.PropertyChanged += ConfigurationOnPropertyChanged;
+            Closed += ChatWindowView_Closed;
+            UpdateTranslationSurface();
 
             ExcludeFromCapture(viewModel.Model.Configuration.ExcludeFromCaptue);
+        }
+
+        private void ChatWindowView_Closed(object sender, EventArgs e)
+        {
+            if (_configuration != null)
+            {
+                _configuration.ExcludeFromCaptueChanged -= Configuration_ExcludeFromCaptueChanged;
+                _configuration.PropertyChanged -= ConfigurationOnPropertyChanged;
+            }
+        }
+
+        private void ConfigurationOnPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ChatWindowConfiguration.BackgroundColor)
+                || e.PropertyName == nameof(ChatWindowConfiguration.BackgroundOpacity)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationBorderEnabled)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationBorderColor)
+                || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowEnabled)
+                || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowOpacity)
+                || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowBlur))
+            {
+                UpdateTranslationSurface();
+            }
+
+            if (e.PropertyName == nameof(ChatWindowConfiguration.FontSize)
+                || e.PropertyName == nameof(ChatWindowConfiguration.FontBold)
+                || e.PropertyName == nameof(ChatWindowConfiguration.FontColor)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TextAlignment)
+                || e.PropertyName == nameof(ChatWindowConfiguration.LineSpacing)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationFontFamily)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowEnabled)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowOpacity)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowBlur))
+            {
+                UpdateTranslationBlocks();
+            }
+        }
+
+        private void UpdateTranslationSurface()
+        {
+            TranslationSurfaceStyle.Apply(TranslationSurface, _configuration);
+            rtbChat.Margin = TranslationSurface.Margin;
+        }
+
+        private double GetTranslationTextWidth()
+        {
+            return Math.Max(0, rtbChat.ActualWidth - rtbChat.Padding.Left - rtbChat.Padding.Right);
+        }
+
+        private void UpdateTranslationBlocks()
+        {
+            foreach (var block in rtbChat.Document.Blocks)
+            {
+                if (block is BlockUIContainer { Child: TranslationTextBlock translationBlock })
+                {
+                    translationBlock.Width = GetTranslationTextWidth();
+                    translationBlock.ApplyConfiguration(_configuration);
+                }
+                else if (block is Paragraph paragraph)
+                {
+                    var translationRuns = paragraph.Inlines.OfType<TranslationRun>().ToList();
+                    if (translationRuns.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    paragraph.LineHeight = fontTextBlockInstance.LineHeight;
+                    paragraph.TextAlignment = fontTextBlockInstance.TextAlignment;
+                    foreach (var translationRun in translationRuns)
+                    {
+                        translationRun.ApplyConfiguration(_configuration);
+                    }
+                }
+            }
+        }
+
+        private void UpdateTranslationBlockWidths()
+        {
+            foreach (var translationBlock in rtbChat.Document.Blocks
+                .OfType<BlockUIContainer>()
+                .Select(block => block.Child)
+                .OfType<TranslationTextBlock>())
+            {
+                translationBlock.Width = GetTranslationTextWidth();
+            }
         }
 
         private void RestoreWindowGeometry(TranslationWindowGeometry geometry)
@@ -133,6 +223,7 @@ namespace TraduSaga.MVVM.Views
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             SaveWindowGeometry();
+            UpdateTranslationBlockWidths();
         }
 
         private void Window_LocationChanged(object sender, EventArgs e)

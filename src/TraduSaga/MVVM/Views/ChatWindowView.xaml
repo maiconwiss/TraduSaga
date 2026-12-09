@@ -7,6 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:tb="http://www.hardcodet.net/taskbar"
+    Background="Transparent"
     Title="{StaticResource ApplicationName}"
     Width="550"
     Height="250"
@@ -29,11 +30,8 @@
         <common:BoldFontConverter x:Key="boldFontConverter" />
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </Window.Resources>
-    <Window.Background>
-        <SolidColorBrush Opacity="{Binding Model.Configuration.BackgroundOpacity}" Color="{Binding Model.Configuration.BackgroundColor}" />
-    </Window.Background>
     <Grid>
-        <controls:TrayControl ChatOpeningCommand="{Binding ShowHideChatCommand}" SettingsOpeningCommand="{Binding ShowHideSettingsCommand}" />
+        <Border x:Name="TranslationSurface" />
         <RichTextBox
             x:Name="rtbChat"
             Padding="10"
@@ -45,6 +43,7 @@
             MouseDown="rtbChat_MouseDown">
             <FlowDocument />
         </RichTextBox>
+        <controls:TrayControl ChatOpeningCommand="{Binding ShowHideChatCommand}" SettingsOpeningCommand="{Binding ShowHideSettingsCommand}" />
         <Border
             Padding="10,6"
             HorizontalAlignment="Center"

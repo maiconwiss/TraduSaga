@@ -48,6 +48,54 @@ public class WindowSettingsPersistenceTests
     }
 
     [Fact]
+    public void ConfigurationStorage_RestoresTranslationAppearanceOptions()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "TraduSaga.Security.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "settings");
+            var protection = new DpapiDataProtectionService();
+            var secretStore = new DpapiSecretStore(protection, Path.Combine(directory, "secrets"));
+            var appearance = new ChatWindowConfiguration
+            {
+                TranslationBorderEnabled = true,
+                TranslationBorderColor = System.Windows.Media.Colors.Orange,
+                WindowShadowEnabled = true,
+                WindowShadowOpacity = 42,
+                WindowShadowBlur = 11,
+                TextShadowEnabled = true,
+                TextShadowOpacity = 73,
+                TextShadowBlur = 4,
+                TranslationFontFamily = "Arial"
+            };
+            var storage = CreateStorage(new ScreenCaptureConfiguration(), new TranslationWindowGeometry(), path,
+                protection, secretStore, appearance);
+            Assert.True(storage.LoadConfiguration());
+            storage.SaveConfiguration();
+
+            var restoredAppearance = new ChatWindowConfiguration();
+            var restoredStorage = CreateStorage(new ScreenCaptureConfiguration(), new TranslationWindowGeometry(), path,
+                protection, secretStore, restoredAppearance);
+
+            Assert.True(restoredStorage.LoadConfiguration());
+            Assert.True(restoredAppearance.TranslationBorderEnabled);
+            Assert.Equal(System.Windows.Media.Colors.Orange, restoredAppearance.TranslationBorderColor);
+            Assert.True(restoredAppearance.WindowShadowEnabled);
+            Assert.Equal(42, restoredAppearance.WindowShadowOpacity);
+            Assert.Equal(11, restoredAppearance.WindowShadowBlur);
+            Assert.True(restoredAppearance.TextShadowEnabled);
+            Assert.Equal(73, restoredAppearance.TextShadowOpacity);
+            Assert.Equal(4, restoredAppearance.TextShadowBlur);
+            Assert.Equal("Arial", restoredAppearance.TranslationFontFamily);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ConfigurationStorage_AutomaticallyPersistsCaptureAreaChanges()
     {
         var directory = Path.Combine(Path.GetTempPath(), "TraduSaga.Security.Tests", Guid.NewGuid().ToString("N"));
@@ -130,13 +178,16 @@ public class WindowSettingsPersistenceTests
         TranslationWindowGeometry geometry,
         string path,
         IDataProtectionService protection,
-        ISecretStore secretStore)
+        ISecretStore secretStore,
+        ChatWindowConfiguration? appearance = null)
     {
-        var services = new TestServiceProvider(capture, geometry);
+        appearance ??= new ChatWindowConfiguration();
+        var services = new TestServiceProvider(capture, geometry, appearance);
         var storage = new ConfigurationStorage(services, protection, secretStore,
             NullLogger<ConfigurationStorage>.Instance, path);
         storage.RegisterConfiguration<ScreenCaptureConfiguration>();
         storage.RegisterConfiguration<TranslationWindowGeometry>();
+        storage.RegisterConfiguration<ChatWindowConfiguration>();
         return storage;
     }
 
@@ -144,15 +195,19 @@ public class WindowSettingsPersistenceTests
     {
         private readonly ScreenCaptureConfiguration _capture;
         private readonly TranslationWindowGeometry _geometry;
+        private readonly ChatWindowConfiguration _appearance;
 
-        public TestServiceProvider(ScreenCaptureConfiguration capture, TranslationWindowGeometry geometry)
+        public TestServiceProvider(ScreenCaptureConfiguration capture, TranslationWindowGeometry geometry,
+            ChatWindowConfiguration appearance)
         {
             _capture = capture;
             _geometry = geometry;
+            _appearance = appearance;
         }
 
         public object? GetService(Type serviceType) => serviceType == typeof(ScreenCaptureConfiguration)
             ? _capture
-            : serviceType == typeof(TranslationWindowGeometry) ? _geometry : null;
+            : serviceType == typeof(TranslationWindowGeometry) ? _geometry
+            : serviceType == typeof(ChatWindowConfiguration) ? _appearance : null;
     }
 }

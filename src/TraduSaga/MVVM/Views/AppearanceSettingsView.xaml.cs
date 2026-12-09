@@ -22,5 +22,10 @@ namespace TraduSaga.MVVM.Views
         {
             colorSelector.Caption = LocalizationManager.GetValue("Str.AppearanceSettings.FontColorPanelCaption");
         }
+
+        private void btnBorderColor_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            colorSelector.Caption = LocalizationManager.GetValue("Str.AppearanceSettings.BorderColor");
+        }
     }
 }

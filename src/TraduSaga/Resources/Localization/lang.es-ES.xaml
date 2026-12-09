@@ -106,6 +106,14 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Borrar la ventana automáticamente</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">tras un periodo de inactividad</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationBox">Caja de traducción</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Borde de color</system:String>
+    <system:String x:Key="Str.AppearanceSettings.BorderColor">Color del borde</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowShadow">Sombra exterior</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TextShadow">Sombra del texto</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowOpacity">Opacidad de la sombra (%)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowBlur">Desenfoque de la sombra (px)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationFont">Fuente de la traducción</system:String>
 
     <!-- OCR settings -->
     <system:String x:Key="Str.OcrSettings.WindowsOcr">OCR de Windows</system:String>

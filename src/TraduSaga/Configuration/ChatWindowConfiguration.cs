@@ -29,6 +29,62 @@ namespace TraduSaga.Configuration
             }
         }
 
+        public Color TranslationBorderColor
+        {
+            get => _translationBorderColor;
+            set => SetProperty(ref _translationBorderColor, value);
+        }
+
+        public bool TranslationBorderEnabled
+        {
+            get => _translationBorderEnabled;
+            set => SetProperty(ref _translationBorderEnabled, value);
+        }
+
+        public bool WindowShadowEnabled
+        {
+            get => _windowShadowEnabled;
+            set => SetProperty(ref _windowShadowEnabled, value);
+        }
+
+        public double WindowShadowOpacity
+        {
+            get => _windowShadowOpacity;
+            set => SetProperty(ref _windowShadowOpacity, Math.Clamp(value, 0, 100));
+        }
+
+        public int WindowShadowBlur
+        {
+            get => _windowShadowBlur;
+            set => SetProperty(ref _windowShadowBlur, Math.Clamp(value, 0, 20));
+        }
+
+        public bool TextShadowEnabled
+        {
+            get => _textShadowEnabled;
+            set => SetProperty(ref _textShadowEnabled, value);
+        }
+
+        public double TextShadowOpacity
+        {
+            get => _textShadowOpacity;
+            set => SetProperty(ref _textShadowOpacity, Math.Clamp(value, 0, 100));
+        }
+
+        public int TextShadowBlur
+        {
+            get => _textShadowBlur;
+            set => SetProperty(ref _textShadowBlur, Math.Clamp(value, 0, 20));
+        }
+
+        public string TranslationFontFamily
+        {
+            get => _translationFontFamily;
+            set => SetProperty(ref _translationFontFamily, string.IsNullOrWhiteSpace(value)
+                ? SystemFonts.MessageFontFamily.Source
+                : value);
+        }
+
         public float BackgroundOpacity
         {
             get => _backgroundOpacity;
@@ -109,6 +165,15 @@ namespace TraduSaga.Configuration
 
         private Color _backgroundColor = Color.FromRgb(0, 0, 0);
         private Color _fontColor = Color.FromRgb(255, 255, 255);
+        private Color _translationBorderColor = Color.FromRgb(255, 255, 255);
+        private bool _translationBorderEnabled;
+        private bool _windowShadowEnabled;
+        private double _windowShadowOpacity = 35;
+        private int _windowShadowBlur = 8;
+        private bool _textShadowEnabled;
+        private double _textShadowOpacity = 60;
+        private int _textShadowBlur = 2;
+        private string _translationFontFamily = SystemFonts.MessageFontFamily.Source;
         private float _backgroundOpacity = 0.65f;
         private int _fontSize = 15;
         private bool _fontBold = true;

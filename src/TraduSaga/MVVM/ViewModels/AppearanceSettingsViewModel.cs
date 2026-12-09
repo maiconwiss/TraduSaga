@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,6 +28,8 @@ namespace TraduSaga.MVVM.ViewModels
 
         public IList<DisplayAlignment> AvailableAlignments { get; set; }
 
+        public IList<string> AvailableFontFamilies { get; }
+
         public bool ColorPickerIsOpened
         {
             get => _colorPickerIsOpened;
@@ -51,6 +54,7 @@ namespace TraduSaga.MVVM.ViewModels
 
         public ICommand ChangeBackColorClickedCommand => new RelayCommand<Control>(OnChangeBackColorClicked);
         public ICommand ChangeFontColorClickedCommand => new RelayCommand<Control>(OnChangeFontColorClicked);
+        public ICommand ChangeBorderColorClickedCommand => new RelayCommand<Control>(OnChangeBorderColorClicked);
         public ICommand SendTestTextCommand => new RelayCommand(OnSendTestTextCommand);
         public ICommand ColorIsPickedCommand => new RelayCommand<bool>(OnColorPickedCommand);
 
@@ -67,6 +71,15 @@ namespace TraduSaga.MVVM.ViewModels
         {
             this.Model = model;
             this._chatMediator = chatMediator;
+            AvailableFontFamilies = new ObservableCollection<string>(Fonts.SystemFontFamilies
+                .Select(font => font.Source)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase));
+            if (!AvailableFontFamilies.Any(font => string.Equals(font, Model.TranslationFontFamily,
+                StringComparison.OrdinalIgnoreCase)))
+            {
+                Model.TranslationFontFamily = SystemFonts.MessageFontFamily.Source;
+            }
             this.AvailableAlignments = Enum.GetValues<TextAlignment>()
                 .Select(alignment => new DisplayAlignment(alignment, GetDisplayAlignmentText(alignment)))
                 .ToList();
@@ -86,6 +99,12 @@ namespace TraduSaga.MVVM.ViewModels
         private void OnChangeFontColorClicked(Control sender)
         {
             OnChangeColorClicked(sender, (model, color) => model.FontColor = color, Model.FontColor, false);
+        }
+
+        private void OnChangeBorderColorClicked(Control sender)
+        {
+            OnChangeColorClicked(sender, (model, color) => model.TranslationBorderColor = color,
+                Model.TranslationBorderColor, false);
         }
 
         private void OnSendTestTextCommand()

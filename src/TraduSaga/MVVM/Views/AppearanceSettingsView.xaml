@@ -15,6 +15,7 @@
     <UserControl.Resources>
         <SolidColorBrush x:Key="colorBrushWindow" Color="{Binding Model.BackgroundColor}" />
         <SolidColorBrush x:Key="colorBrushFont" Color="{Binding Model.FontColor}" />
+        <SolidColorBrush x:Key="colorBrushTranslationBorder" Color="{Binding Model.TranslationBorderColor}" />
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <common:SliderPercentValueConverter x:Key="SliderPercentValueConverter" />
     </UserControl.Resources>
@@ -142,6 +143,51 @@
                             <Label Margin="8,0,0,0" Content="{DynamicResource Str.AppearanceSettings.Ms}" Style="{StaticResource ControlCaptionLabel}" />
                         </StackPanel>
                     </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingsSection}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,12" FontWeight="SemiBold" Text="{DynamicResource Str.AppearanceSettings.TranslationBox}" />
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <ToggleButton IsChecked="{Binding Model.TranslationBorderEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.ColoredBorder}" Style="{StaticResource ControlCaptionLabel}" />
+                            <Button
+                                Background="{StaticResource colorBrushTranslationBorder}"
+                                Command="{Binding ChangeBorderColorClickedCommand}"
+                                CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
+                                Click="btnBorderColor_Click"
+                                Style="{StaticResource RoundPrimaryButton}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.BorderColor}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <ToggleButton IsChecked="{Binding Model.WindowShadowEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.WindowShadow}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <Label Content="{DynamicResource Str.AppearanceSettings.ShadowOpacity}" Style="{StaticResource ControlCaptionLabel}" />
+                            <Slider Width="240" HorizontalAlignment="Left" Minimum="0" Maximum="100" Value="{Binding Model.WindowShadowOpacity, Mode=TwoWay}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.ShadowBlur}" Style="{StaticResource ControlCaptionLabel}" />
+                            <Slider Width="240" HorizontalAlignment="Left" Minimum="0" Maximum="20" Value="{Binding Model.WindowShadowBlur, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <ToggleButton IsChecked="{Binding Model.TextShadowEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.TextShadow}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <Label Content="{DynamicResource Str.AppearanceSettings.ShadowOpacity}" Style="{StaticResource ControlCaptionLabel}" />
+                            <Slider Width="240" HorizontalAlignment="Left" Minimum="0" Maximum="100" Value="{Binding Model.TextShadowOpacity, Mode=TwoWay}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.ShadowBlur}" Style="{StaticResource ControlCaptionLabel}" />
+                            <Slider Width="240" HorizontalAlignment="Left" Minimum="0" Maximum="20" Value="{Binding Model.TextShadowBlur, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Label Content="{DynamicResource Str.AppearanceSettings.TranslationFont}" Style="{StaticResource ControlCaptionLabel}" />
+                            <ComboBox
+                                Width="240"
+                                HorizontalContentAlignment="Center"
+                                ItemsSource="{Binding AvailableFontFamilies}"
+                                SelectedItem="{Binding Model.TranslationFontFamily, Mode=TwoWay}"
+                                Style="{StaticResource ComboBoxBase}" />
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>
