@@ -44,7 +44,7 @@
         <DataTemplate DataType="{x:Type viewModels:OcrSettingsViewModel}">
             <views:OcrSettingsView />
         </DataTemplate>
-        <common:CaseConverter x:Key="CaseConverter" Case="Upper" />
+        <common:NativeCultureNameConverter x:Key="NativeCultureNameConverter" />
         <system:Boolean x:Key="ConfirmationClose">True</system:Boolean>
     </Window.Resources>
 
@@ -62,7 +62,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="150" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="50" />
+                        <RowDefinition Height="72" />
                         <RowDefinition Height="auto" />
                     </Grid.RowDefinitions>
                     <Image
@@ -90,36 +90,51 @@
                                 Style="{DynamicResource MaterialSideNavigationBlock}" />
                         </materialDesign:ColorZone>
                     </DockPanel>
-                    <DockPanel Grid.Row="2" ZIndex="1000">
-                        <ListView
-                            Margin="16,0,0,0"
-                            DockPanel.Dock="Left"
-                            ItemContainerStyle="{StaticResource OutlinedListViewItem}"
+                    <Grid Grid.Row="2" Margin="12,4,8,4" ZIndex="1000">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="40" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="20" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Foreground="{DynamicResource ChromeForegroundBrush}"
+                            Text="{DynamicResource Str.Settings.InterfaceLanguage}" />
+                        <ComboBox
+                            x:Name="ApplicationLanguageSelector"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            Width="150"
+                            HorizontalAlignment="Left"
+                            HorizontalContentAlignment="Center"
+                            AutomationProperties.Name="{DynamicResource Str.Settings.InterfaceLanguage}"
                             ItemsSource="{Binding AvailableLanguages}"
-                            SelectedValue="{Binding SystemConfiguration.ApplicationCulture}"
-                            SelectedValuePath="Name">
-                            <ListView.ItemTemplate>
+                            Padding="12,0"
+                            SelectedValue="{Binding SystemConfiguration.ApplicationCulture, Mode=TwoWay}"
+                            SelectedValuePath="Name"
+                            Style="{StaticResource ComboBoxBase}">
+                            <ComboBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Label Content="{Binding TwoLetterISOLanguageName, Converter={StaticResource CaseConverter}}" Style="{StaticResource ChromeLabel}" />
+                                    <TextBlock Text="{Binding Converter={StaticResource NativeCultureNameConverter}}" />
                                 </DataTemplate>
-                            </ListView.ItemTemplate>
-                            <ListView.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ListView.ItemsPanel>
-                        </ListView>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <Button
+                            Grid.Row="1"
+                            Grid.Column="1"
                             HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
+                            VerticalAlignment="Center"
                             Command="{Binding AboutDialogOpenedCommand}"
-                            DockPanel.Dock="Right"
-                            Style="{StaticResource SystemAdditionalButton}">
+                            Style="{DynamicResource SystemAdditionalButton}">
                             <wpf:PackIcon
                                 Foreground="{DynamicResource ChromeForegroundBrush}"
                                 Kind="Information" />
                         </Button>
-                    </DockPanel>
+                    </Grid>
                 </Grid>
 
                 <ContentControl

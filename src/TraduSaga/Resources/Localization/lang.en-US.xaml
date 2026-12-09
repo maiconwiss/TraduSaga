@@ -187,4 +187,5 @@
     <system:String x:Key="Str.App.ConfigurationError">TraduSaga could not safely read the saved configuration. The original file was preserved. Back it up or remove it before restarting.</system:String>
 
 
+    <system:String x:Key="Str.Settings.InterfaceLanguage">Application language</system:String>
 </ResourceDictionary>

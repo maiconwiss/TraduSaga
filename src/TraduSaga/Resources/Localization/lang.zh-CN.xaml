@@ -187,4 +187,5 @@
     <system:String x:Key="Str.App.ConfigurationError">TraduSaga 无法安全读取已保存的配置。原始文件已保留。请在重新启动前备份或删除该文件。</system:String>
 
 
+    <system:String x:Key="Str.Settings.InterfaceLanguage">界面语言</system:String>
 </ResourceDictionary>
