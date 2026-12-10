@@ -104,6 +104,14 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Автоочистка окна</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">после бездействия</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">мс</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationBox">Окно перевода</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Цветная рамка</system:String>
+    <system:String x:Key="Str.AppearanceSettings.BorderColor">Цвет рамки</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowShadow">Внешняя тень</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TextShadow">Тень текста</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowOpacity">Непрозрачность тени (%)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowBlur">Размытие тени (px)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationFont">Шрифт перевода</system:String>
 
 
 

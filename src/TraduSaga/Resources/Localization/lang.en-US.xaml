@@ -103,6 +103,14 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Auto clear window</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">after inactivity</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationBox">Translation box</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Colored border</system:String>
+    <system:String x:Key="Str.AppearanceSettings.BorderColor">Border color</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowShadow">Outer shadow</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TextShadow">Text shadow</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowOpacity">Shadow opacity (%)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowBlur">Shadow blur (px)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationFont">Translation font</system:String>
 
 
 

@@ -103,6 +103,14 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">自动清屏</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">消失时间</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationBox">翻译窗口</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ColoredBorder">彩色边框</system:String>
+    <system:String x:Key="Str.AppearanceSettings.BorderColor">边框颜色</system:String>
+    <system:String x:Key="Str.AppearanceSettings.WindowShadow">外部阴影</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TextShadow">文字阴影</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowOpacity">阴影不透明度 (%)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.ShadowBlur">阴影模糊 (px)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationFont">翻译字体</system:String>
 
 
 
