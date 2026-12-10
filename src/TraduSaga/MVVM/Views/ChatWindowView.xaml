@@ -39,6 +39,7 @@
             BorderThickness="0,0,0,0"
             Focusable="False"
             FontSize="15"
+            IsUndoEnabled="False"
             IsReadOnly="True"
             MouseDown="rtbChat_MouseDown">
             <FlowDocument />

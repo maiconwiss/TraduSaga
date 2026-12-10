@@ -85,6 +85,24 @@ public class TranslationAppearanceConfigurationTests
         });
     }
 
+    [Fact]
+    public void RemovingShadowTranslationFromReadOnlyChat_DoesNotSerializeCustomTextBlock()
+    {
+        RunOnSta(() =>
+        {
+            var configuration = new ChatWindowConfiguration { TextShadowEnabled = true };
+            var chat = new RichTextBox { IsReadOnly = true, IsUndoEnabled = false };
+            var translation = ChatTextBlockFactory.Create("translated", TextTypes.Translation, new Run(),
+                configuration, 400, 14, TextAlignment.Left);
+            chat.Document.Blocks.Add(translation);
+
+            chat.Document.Blocks.Remove(translation);
+
+            var remainingBlock = Assert.IsType<Paragraph>(Assert.Single(chat.Document.Blocks));
+            Assert.Empty(remainingBlock.Inlines);
+        });
+    }
+
     [Theory]
     [InlineData(TextTypes.Info)]
     [InlineData(TextTypes.Error)]
