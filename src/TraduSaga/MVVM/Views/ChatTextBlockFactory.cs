@@ -23,7 +23,10 @@ namespace TraduSaga.MVVM.Views
                 {
                     Width = translationWidth
                 };
-                return new BlockUIContainer(translationBlock) { Margin = new Thickness(0) };
+                return new BlockUIContainer(translationBlock)
+                {
+                    Margin = new Thickness(0, 0, 0, configuration.LineSpacing + configuration.TextShadowBlur)
+                };
             }
 
             var paragraph = new Paragraph { LineHeight = lineHeight, TextAlignment = textAlignment };

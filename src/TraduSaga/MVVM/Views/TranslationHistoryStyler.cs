@@ -26,6 +26,8 @@ namespace TraduSaga.MVVM.Views
                     {
                         textBlock.Width = translationWidth;
                         textBlock.ApplyConfiguration(configuration);
+                        ((BlockUIContainer)block).Margin = new Thickness(0, 0, 0,
+                            configuration.LineSpacing + configuration.TextShadowBlur);
                     }
 
                     continue;

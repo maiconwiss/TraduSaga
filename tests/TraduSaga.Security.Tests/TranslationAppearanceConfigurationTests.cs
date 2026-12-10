@@ -82,6 +82,12 @@ public class TranslationAppearanceConfigurationTests
             var shadow = Assert.IsType<DropShadowEffect>(textBlock.Effect);
             Assert.Equal(0.45, shadow.Opacity);
             Assert.Equal(7, shadow.BlurRadius);
+            Assert.Equal(new Thickness(0, 0, 0, 21), container.Margin);
+
+            configuration.TextShadowBlur = 3;
+            TranslationHistoryStyler.Apply(new FlowDocument { Blocks = { block } }, new Run(), configuration,
+                400, 14, TextAlignment.Left);
+            Assert.Equal(new Thickness(0, 0, 0, 17), container.Margin);
         });
     }
 
@@ -130,6 +136,8 @@ public class TranslationAppearanceConfigurationTests
             var shadowedTranslation = Assert.IsType<BlockUIContainer>(shadowedBlocks[1]);
             Assert.Equal("first line\nsecond line", Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Text);
             Assert.IsType<DropShadowEffect>(Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Effect);
+            Assert.Equal(new Thickness(0, 0, 0,
+                configuration.LineSpacing + configuration.TextShadowBlur), shadowedTranslation.Margin);
             Assert.Same(errorBlock, shadowedBlocks[2]);
 
             configuration.TextShadowEnabled = false;
