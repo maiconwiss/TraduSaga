@@ -164,6 +164,11 @@ namespace TraduSaga.MVVM.Views
                 GetTranslationTextWidth(), fontTextBlockInstance.LineHeight, fontTextBlockInstance.TextAlignment);
         }
 
+        private void rtbChat_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateTranslationBlockWidths();
+        }
+
         private void UpdateTranslationBlockWidths()
         {
             foreach (var translationBlock in rtbChat.Document.Blocks
@@ -171,7 +176,7 @@ namespace TraduSaga.MVVM.Views
                 .Select(block => block.Child)
                 .OfType<TranslationTextBlock>())
             {
-                translationBlock.Width = GetTranslationTextWidth();
+                translationBlock.MaxWidth = GetTranslationTextWidth();
             }
         }
 
