@@ -160,29 +160,8 @@ namespace TraduSaga.MVVM.Views
 
         private void UpdateTranslationBlocks()
         {
-            foreach (var block in rtbChat.Document.Blocks)
-            {
-                if (block is BlockUIContainer { Child: TranslationTextBlock translationBlock })
-                {
-                    translationBlock.Width = GetTranslationTextWidth();
-                    translationBlock.ApplyConfiguration(_configuration);
-                }
-                else if (block is Paragraph paragraph)
-                {
-                    var translationRuns = paragraph.Inlines.OfType<TranslationRun>().ToList();
-                    if (translationRuns.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    paragraph.LineHeight = fontTextBlockInstance.LineHeight;
-                    paragraph.TextAlignment = fontTextBlockInstance.TextAlignment;
-                    foreach (var translationRun in translationRuns)
-                    {
-                        translationRun.ApplyConfiguration(_configuration);
-                    }
-                }
-            }
+            TranslationHistoryStyler.Apply(rtbChat.Document, GetRunInstance(TextTypes.Translation), _configuration,
+                GetTranslationTextWidth(), fontTextBlockInstance.LineHeight, fontTextBlockInstance.TextAlignment);
         }
 
         private void UpdateTranslationBlockWidths()

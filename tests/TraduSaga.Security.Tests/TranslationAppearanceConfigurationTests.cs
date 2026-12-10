@@ -103,6 +103,49 @@ public class TranslationAppearanceConfigurationTests
         });
     }
 
+    [Fact]
+    public void TogglingTextShadow_RebuildsVisibleTranslationsAndPreservesOtherMessages()
+    {
+        RunOnSta(() =>
+        {
+            var configuration = new ChatWindowConfiguration();
+            var translationStyle = new Run { FontSize = 15, Foreground = Brushes.White };
+            var document = new FlowDocument();
+            var infoBlock = ChatTextBlockFactory.Create("info", TextTypes.Info, new Run(), configuration,
+                400, 14, TextAlignment.Left);
+            var translation = ChatTextBlockFactory.Create("first line\nsecond line", TextTypes.Translation,
+                translationStyle, configuration, 400, 14, TextAlignment.Left);
+            var errorBlock = ChatTextBlockFactory.Create("error", TextTypes.Error, new Run(), configuration,
+                400, 14, TextAlignment.Left);
+            document.Blocks.Add(infoBlock);
+            document.Blocks.Add(translation);
+            document.Blocks.Add(errorBlock);
+
+            configuration.TextShadowEnabled = true;
+            TranslationHistoryStyler.Apply(document, translationStyle, configuration, 400, 14, TextAlignment.Left);
+
+            var shadowedBlocks = document.Blocks.ToList();
+            Assert.Equal(3, shadowedBlocks.Count);
+            Assert.Same(infoBlock, shadowedBlocks[0]);
+            var shadowedTranslation = Assert.IsType<BlockUIContainer>(shadowedBlocks[1]);
+            Assert.Equal("first line\nsecond line", Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Text);
+            Assert.IsType<DropShadowEffect>(Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Effect);
+            Assert.Same(errorBlock, shadowedBlocks[2]);
+
+            configuration.TextShadowEnabled = false;
+            TranslationHistoryStyler.Apply(document, translationStyle, configuration, 400, 14, TextAlignment.Left);
+
+            var unshadowedBlocks = document.Blocks.ToList();
+            Assert.Equal(3, unshadowedBlocks.Count);
+            Assert.Same(infoBlock, unshadowedBlocks[0]);
+            var unshadowedTranslation = Assert.IsType<Paragraph>(unshadowedBlocks[1]);
+            Assert.IsType<TranslationRun>(unshadowedTranslation.Inlines.FirstInline);
+            Assert.Contains(unshadowedTranslation.Inlines, inline => inline is LineBreak);
+            Assert.Equal("second line", unshadowedTranslation.Inlines.OfType<TranslationRun>().Last().Text);
+            Assert.Same(errorBlock, unshadowedBlocks[2]);
+        });
+    }
+
     [Theory]
     [InlineData(TextTypes.Info)]
     [InlineData(TextTypes.Error)]
