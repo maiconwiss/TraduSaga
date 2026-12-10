@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using TraduSaga.Configuration;
 using TraduSaga.Infrastructure;
 using TraduSaga.MVVM.Views;
@@ -15,6 +16,8 @@ namespace TraduSaga.Security.Tests;
 
 public class TranslationAppearanceConfigurationTests
 {
+    private const int RenderedGapTolerancePixels = 3;
+
     [Fact]
     public void NewConfiguration_PreservesCurrentAppearanceByDefault()
     {
@@ -82,13 +85,33 @@ public class TranslationAppearanceConfigurationTests
             var shadow = Assert.IsType<DropShadowEffect>(textBlock.Effect);
             Assert.Equal(0.45, shadow.Opacity);
             Assert.Equal(7, shadow.BlurRadius);
-            Assert.Equal(new Thickness(0, 0, 0, 21), container.Margin);
+            Assert.Equal(ChatTextBlockFactory.GetTextShadowMargin(configuration), container.Margin);
 
-            configuration.TextShadowBlur = 3;
+            configuration.LineSpacing = 20;
             TranslationHistoryStyler.Apply(new FlowDocument { Blocks = { block } }, new Run(), configuration,
                 400, 14, TextAlignment.Left);
-            Assert.Equal(new Thickness(0, 0, 0, 17), container.Margin);
+            Assert.Equal(ChatTextBlockFactory.GetTextShadowMargin(configuration), container.Margin);
         });
+    }
+
+    [Theory]
+    [InlineData(14, 2)]
+    [InlineData(14, 7)]
+    [InlineData(20, 0)]
+    [InlineData(20, 2)]
+    [InlineData(20, 7)]
+    [InlineData(28, 0)]
+    [InlineData(28, 2)]
+    [InlineData(28, 4)]
+    [InlineData(28, 7)]
+    [InlineData(28, 20)]
+    public void TextShadow_PreservesRenderedSpacingBetweenConsecutiveTranslations(int lineSpacing, int blur)
+    {
+        var spacingWithoutShadow = GetRenderedTranslationSpacing(textShadowEnabled: false, lineSpacing, blur);
+        var spacingWithShadow = GetRenderedTranslationSpacing(textShadowEnabled: true, lineSpacing, blur);
+
+        Assert.True(Math.Abs(spacingWithShadow - spacingWithoutShadow) <= RenderedGapTolerancePixels,
+            $"Expected similar rendered gaps, but shadow off was {spacingWithoutShadow}px and shadow on was {spacingWithShadow}px.");
     }
 
     [Fact]
@@ -136,8 +159,7 @@ public class TranslationAppearanceConfigurationTests
             var shadowedTranslation = Assert.IsType<BlockUIContainer>(shadowedBlocks[1]);
             Assert.Equal("first line\nsecond line", Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Text);
             Assert.IsType<DropShadowEffect>(Assert.IsType<TranslationTextBlock>(shadowedTranslation.Child).Effect);
-            Assert.Equal(new Thickness(0, 0, 0,
-                configuration.LineSpacing + configuration.TextShadowBlur), shadowedTranslation.Margin);
+            Assert.Equal(ChatTextBlockFactory.GetTextShadowMargin(configuration), shadowedTranslation.Margin);
             Assert.Same(errorBlock, shadowedBlocks[2]);
 
             configuration.TextShadowEnabled = false;
@@ -244,5 +266,93 @@ public class TranslationAppearanceConfigurationTests
         {
             ExceptionDispatchInfo.Capture(exception).Throw();
         }
+    }
+
+    private static int GetRenderedTranslationSpacing(bool textShadowEnabled, int lineSpacing, int blur)
+    {
+        var spacing = -1;
+        RunOnSta(() =>
+        {
+            const int width = 320;
+            const int height = 160;
+            const int backgroundShade = 64;
+            const int minimumPixelDeviation = 4;
+            var configuration = new ChatWindowConfiguration
+            {
+                TextShadowEnabled = textShadowEnabled,
+                TextShadowOpacity = 60,
+                TextShadowBlur = blur,
+                FontColor = Colors.White,
+                FontSize = 15,
+                FontBold = true,
+                LineSpacing = lineSpacing,
+                TextAlignment = TextAlignment.Left
+            };
+            var document = new FlowDocument
+            {
+                PagePadding = new Thickness(0),
+                PageWidth = width,
+                ColumnWidth = width
+            };
+            var style = new Run { FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+            document.Blocks.Add(ChatTextBlockFactory.Create("Spacing sample", TextTypes.Translation, style,
+                configuration, width, configuration.LineSpacing, TextAlignment.Left));
+            document.Blocks.Add(ChatTextBlockFactory.Create("Spacing sample", TextTypes.Translation, style,
+                configuration, width, configuration.LineSpacing, TextAlignment.Left));
+
+            var chat = new RichTextBox
+            {
+                Width = width,
+                Height = height,
+                Padding = new Thickness(0),
+                BorderThickness = new Thickness(0),
+                Background = new SolidColorBrush(Color.FromRgb(backgroundShade, backgroundShade, backgroundShade)),
+                IsReadOnly = true,
+                IsUndoEnabled = false,
+                Document = document
+            };
+            chat.Measure(new Size(width, height));
+            chat.Arrange(new Rect(0, 0, width, height));
+            chat.UpdateLayout();
+
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(chat);
+            var pixels = new byte[width * height * 4];
+            bitmap.CopyPixels(pixels, width * 4, 0);
+
+            var occupiedRows = new List<int>();
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var pixel = (y * width + x) * 4;
+                    if (pixels[pixel + 3] > 0 && (Math.Abs(pixels[pixel] - backgroundShade) > minimumPixelDeviation
+                        || Math.Abs(pixels[pixel + 1] - backgroundShade) > minimumPixelDeviation
+                        || Math.Abs(pixels[pixel + 2] - backgroundShade) > minimumPixelDeviation))
+                    {
+                        occupiedRows.Add(y);
+                        break;
+                    }
+                }
+            }
+
+            var groups = new List<(int Start, int End)>();
+            foreach (var row in occupiedRows.Distinct().Order())
+            {
+                if (groups.Count == 0 || row > groups[^1].End + 1)
+                {
+                    groups.Add((row, row));
+                }
+                else
+                {
+                    groups[^1] = (groups[^1].Start, row);
+                }
+            }
+
+            Assert.Equal(2, groups.Count);
+            spacing = groups[1].Start - groups[0].End - 1;
+        });
+
+        return spacing;
     }
 }
