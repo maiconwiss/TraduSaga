@@ -24,7 +24,7 @@ namespace TraduSaga.MVVM.Views
                     }
                     else
                     {
-                        textBlock.Width = translationWidth;
+                        textBlock.MaxWidth = translationWidth;
                         textBlock.ApplyConfiguration(configuration);
                         ((BlockUIContainer)block).Margin = ChatTextBlockFactory.GetTextShadowMargin(configuration);
                     }

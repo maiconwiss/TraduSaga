@@ -41,6 +41,7 @@
             FontSize="15"
             IsUndoEnabled="False"
             IsReadOnly="True"
+            SizeChanged="rtbChat_SizeChanged"
             MouseDown="rtbChat_MouseDown">
             <FlowDocument />
         </RichTextBox>

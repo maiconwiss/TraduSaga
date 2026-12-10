@@ -15,7 +15,7 @@ namespace TraduSaga.MVVM.Views
         internal static Thickness GetTextShadowMargin(ChatWindowConfiguration configuration)
         {
             var shadowCompensation = configuration.TextShadowBlur > 0
-                && configuration.LineSpacing > configuration.FontSize
+                && (configuration.LineSpacing > configuration.FontSize || configuration.TextShadowBlur >= 5)
                     ? BaseTextShadowSpacingCompensation
                         + ((configuration.TextShadowBlur + BlurPixelsPerCompensationPixel - 1)
                             / BlurPixelsPerCompensationPixel)
@@ -35,7 +35,8 @@ namespace TraduSaga.MVVM.Views
             {
                 var translationBlock = new TranslationTextBlock(text, configuration)
                 {
-                    Width = translationWidth
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    MaxWidth = translationWidth
                 };
                 return new BlockUIContainer(translationBlock)
                 {

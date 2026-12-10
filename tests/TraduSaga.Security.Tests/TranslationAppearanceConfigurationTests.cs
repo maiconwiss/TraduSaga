@@ -94,9 +94,59 @@ public class TranslationAppearanceConfigurationTests
         });
     }
 
+    [Fact]
+    public void OuterShadowNarrowing_ConstrictsShadowedTranslationToAvailableWidth()
+    {
+        RunOnSta(() =>
+        {
+            const double width = 500;
+            const double height = 220;
+            var configuration = new ChatWindowConfiguration { TextShadowEnabled = true };
+            var root = new Grid { Width = width, Height = height };
+            var surface = new Border();
+            var chat = new RichTextBox
+            {
+                Padding = new Thickness(10),
+                BorderThickness = new Thickness(0),
+                IsReadOnly = true,
+                IsUndoEnabled = false
+            };
+            root.Children.Add(surface);
+            root.Children.Add(chat);
+
+            TranslationSurfaceStyle.Apply(surface, configuration);
+            chat.Margin = surface.Margin;
+            root.Measure(new Size(width, height));
+            root.Arrange(new Rect(0, 0, width, height));
+            root.UpdateLayout();
+
+            var initialAvailableWidth = chat.ActualWidth - chat.Padding.Left - chat.Padding.Right;
+            var container = Assert.IsType<BlockUIContainer>(ChatTextBlockFactory.Create(new string('W', 100),
+                TextTypes.Translation, new Run(), configuration, initialAvailableWidth, 14, TextAlignment.Left));
+            chat.Document.Blocks.Add(container);
+            root.UpdateLayout();
+
+            var textBlock = Assert.IsType<TranslationTextBlock>(container.Child);
+            Assert.True(double.IsNaN(textBlock.Width));
+            Assert.Equal(initialAvailableWidth, textBlock.MaxWidth);
+
+            configuration.WindowShadowEnabled = true;
+            TranslationSurfaceStyle.Apply(surface, configuration);
+            chat.Margin = surface.Margin;
+            root.Measure(new Size(width, height));
+            root.Arrange(new Rect(0, 0, width, height));
+            root.UpdateLayout();
+
+            var availableWidthWithOuterShadow = chat.ActualWidth - chat.Padding.Left - chat.Padding.Right;
+            Assert.True(availableWidthWithOuterShadow < initialAvailableWidth);
+            Assert.True(textBlock.ActualWidth <= availableWidthWithOuterShadow);
+        });
+    }
+
     [Theory]
     [InlineData(14, 2)]
     [InlineData(14, 7)]
+    [InlineData(14, 20)]
     [InlineData(20, 0)]
     [InlineData(20, 2)]
     [InlineData(20, 7)]
