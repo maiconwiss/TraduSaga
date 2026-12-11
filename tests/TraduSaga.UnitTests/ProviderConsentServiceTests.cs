@@ -1,11 +1,12 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 using TraduSaga.Translation;
 using TraduSaga.Translation.Configuration;
 
-namespace TraduSaga.Security.Tests;
+namespace TraduSaga.UnitTests;
 
 public class ProviderConsentServiceTests
 {
@@ -55,11 +56,13 @@ public class ProviderConsentServiceTests
     public async Task EnsureGrantedAsync_SerializesConcurrentPromptsForOneProvider()
     {
         var configuration = TranslationConfiguration.Default;
-        var prompt = new ConsentPrompt(ProviderConsentDecision.Allow, TimeSpan.FromMilliseconds(20));
+        var prompt = new ConsentPrompt(ProviderConsentDecision.Allow);
+        prompt.BlockUntilReleased();
         var service = new ProviderConsentService(configuration, prompt);
 
         var firstRequest = service.EnsureGrantedAsync(Translators.Google);
         var secondRequest = service.EnsureGrantedAsync(Translators.Google);
+        prompt.Release(ProviderConsentDecision.Allow);
         var results = await Task.WhenAll(firstRequest, secondRequest);
 
         Assert.All(results, Assert.True);
@@ -100,36 +103,33 @@ public class ProviderConsentServiceTests
     private sealed class ConsentPrompt : IProviderConsentPrompt
     {
         private readonly ProviderConsentDecision[] _decisions;
-        private readonly TimeSpan _delay;
+        private TaskCompletionSource<ProviderConsentDecision>? _blockedPrompt;
         private int _callCount;
 
-        public int CallCount => _callCount;
+        public int CallCount => Volatile.Read(ref _callCount);
 
-        public ConsentPrompt(ProviderConsentDecision decision, TimeSpan? delay = null)
-            : this(new[] { decision }, delay)
+        public ConsentPrompt(ProviderConsentDecision decision)
+            : this(new[] { decision })
         {
         }
 
         public ConsentPrompt(params ProviderConsentDecision[] decisions)
-            : this(decisions, null)
-        {
-        }
-
-        private ConsentPrompt(ProviderConsentDecision[] decisions, TimeSpan? delay)
         {
             _decisions = decisions;
-            _delay = delay ?? TimeSpan.Zero;
         }
 
-        public async Task<ProviderConsentDecision> PromptAsync(Translators provider)
+        public void BlockUntilReleased()
         {
-            var call = System.Threading.Interlocked.Increment(ref _callCount) - 1;
-            if (_delay > TimeSpan.Zero)
-            {
-                await Task.Delay(_delay);
-            }
+            _blockedPrompt = new TaskCompletionSource<ProviderConsentDecision>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+        }
 
-            return _decisions[Math.Min(call, _decisions.Length - 1)];
+        public void Release(ProviderConsentDecision decision) => _blockedPrompt?.TrySetResult(decision);
+
+        public Task<ProviderConsentDecision> PromptAsync(Translators provider)
+        {
+            var call = Interlocked.Increment(ref _callCount) - 1;
+            return _blockedPrompt?.Task ?? Task.FromResult(_decisions[Math.Min(call, _decisions.Length - 1)]);
         }
     }
 }

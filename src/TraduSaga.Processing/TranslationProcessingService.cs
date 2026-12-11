@@ -481,7 +481,8 @@ namespace TraduSaga.Processing
 
             var (translation, displayedTranslation) = await TranslationOutputPipeline.TranslateAsync(
                 text, speakerText, dialogue => translatorContext.Translator.TranslateTextAsync(dialogue)).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(translation) && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
+            if (TranslationOutputPipeline.IsUsableTranslation(translation)
+                && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
             {
                 Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
                 TranslationOutputPipeline.Publish(translation, displayedTranslation,
@@ -573,12 +574,8 @@ namespace TraduSaga.Processing
             _translatorContext = CreateTranslatorContext();
         }
 
-        private TranslatorContext CreateTranslatorContext()
-        {
-            return new TranslatorContext(
-                _translationConfiguration.Translator,
-                _translatorFactory.CreateTranslator(_translationConfiguration));
-        }
+        private TranslatorContext CreateTranslatorContext() =>
+            TranslatorContext.Create(_translationConfiguration, _translatorFactory);
 
         private void TtsConfigurationOnPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -604,18 +601,6 @@ namespace TraduSaga.Processing
             return _enginesFactory
                 .GetEngines(_ocrGeneralConfiguration.OcrConfigurations, _translationConfiguration.TranslateFromLang)
                 .ToArray();
-        }
-
-        private sealed class TranslatorContext
-        {
-            public Translators Provider { get; }
-            public ITranslator Translator { get; }
-
-            public TranslatorContext(Translators provider, ITranslator translator)
-            {
-                Provider = provider;
-                Translator = translator;
-            }
         }
 
         public void Dispose()

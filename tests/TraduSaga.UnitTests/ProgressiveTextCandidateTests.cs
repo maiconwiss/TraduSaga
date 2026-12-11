@@ -1,6 +1,6 @@
 using TraduSaga.Processing.TextProcessing;
 
-namespace TraduSaga.Security.Tests;
+namespace TraduSaga.UnitTests;
 
 public class ProgressiveTextCandidateTests
 {
@@ -188,5 +188,32 @@ public class ProgressiveTextCandidateTests
 
         Assert.Equal(ProgressiveTextCandidateStatus.Pending, next.Status);
         Assert.Equal("new", next.Result);
+    }
+
+    [Fact]
+    public void Reset_ClearsPendingAndConfirmedDialogueState()
+    {
+        var candidate = new ProgressiveTextCandidate<string>();
+        candidate.Observe("First dialogue", "first", TimeSpan.Zero);
+        var confirmed = candidate.Observe("First dialogue", "repeat", TimeSpan.FromMilliseconds(100));
+        candidate.Observe("Second dialogue", "second", TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(ProgressiveTextCandidateStatus.Confirmed, confirmed.Status);
+        Assert.True(candidate.HasConfirmedText);
+        Assert.True(candidate.HasPending);
+        Assert.True(candidate.IsDuplicateOfConfirmed("First dialogue"));
+
+        candidate.Reset();
+
+        Assert.False(candidate.HasConfirmedText);
+        Assert.False(candidate.HasPending);
+        Assert.Null(candidate.PendingText);
+        Assert.False(candidate.PendingWasExtended);
+        Assert.Null(candidate.RemainingWait(TimeSpan.FromMilliseconds(300)));
+        Assert.False(candidate.IsDuplicateOfConfirmed("First dialogue"));
+
+        var fresh = candidate.Observe("Second dialogue", "fresh", TimeSpan.FromMilliseconds(300));
+        Assert.Equal(ProgressiveTextCandidateStatus.Pending, fresh.Status);
+        Assert.Equal("fresh", fresh.Result);
     }
 }

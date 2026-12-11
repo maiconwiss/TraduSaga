@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using TraduSaga.OCR;
 using TraduSaga.Processing.TextProcessing;
 
-namespace TraduSaga.Security.Tests;
+namespace TraduSaga.UnitTests;
 
 public class SpeakerAreaTextFilterTests
 {
@@ -122,7 +122,7 @@ public class SpeakerAreaTextFilterTests
             "Hello there", "Flame Mage", text =>
             {
                 receivedByTranslator = text;
-                return Task.FromResult("Olá");
+                return Task.FromResult("OlÃ¡");
             });
         var displayedText = string.Empty;
         var spokenText = string.Empty;
@@ -132,16 +132,16 @@ public class SpeakerAreaTextFilterTests
             text => spokenText = text);
 
         Assert.Equal("Hello there", receivedByTranslator);
-        Assert.Equal($"Flame Mage{Environment.NewLine}Olá", displayedText);
-        Assert.Equal("Olá", spokenText);
+        Assert.Equal($"Flame Mage{Environment.NewLine}OlÃ¡", displayedText);
+        Assert.Equal("OlÃ¡", spokenText);
     }
 
     [Fact]
     public async Task TranslationOutputPipeline_WithoutSpeakerLabelDoesNotAddBlankLine()
     {
         var (_, displayText) = await TranslationOutputPipeline.TranslateAsync(
-            "Hello there", string.Empty, text => Task.FromResult("Olá"));
+            "Hello there", string.Empty, text => Task.FromResult("OlÃ¡"));
 
-        Assert.Equal("Olá", displayText);
+        Assert.Equal("OlÃ¡", displayText);
     }
 }

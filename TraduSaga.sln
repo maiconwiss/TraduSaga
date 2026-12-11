@@ -26,6 +26,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TraduSaga.Security.Tests", "tests\TraduSaga.Security.Tests\TraduSaga.Security.Tests.csproj", "{84C06532-ED33-4AAD-BD38-1BD11B8ACB5A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TraduSaga.UnitTests", "tests\TraduSaga.UnitTests\TraduSaga.UnitTests.csproj", "{4614777F-2A75-49CA-97DE-216AA04D56EE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -132,12 +134,25 @@ Global
 		{84C06532-ED33-4AAD-BD38-1BD11B8ACB5A}.Release|x64.Build.0 = Release|Any CPU
 		{84C06532-ED33-4AAD-BD38-1BD11B8ACB5A}.Release|x86.ActiveCfg = Release|Any CPU
 		{84C06532-ED33-4AAD-BD38-1BD11B8ACB5A}.Release|x86.Build.0 = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|x64.Build.0 = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Debug|x86.Build.0 = Debug|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|x64.ActiveCfg = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|x64.Build.0 = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|x86.ActiveCfg = Release|Any CPU
+		{4614777F-2A75-49CA-97DE-216AA04D56EE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{84C06532-ED33-4AAD-BD38-1BD11B8ACB5A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{4614777F-2A75-49CA-97DE-216AA04D56EE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {6A02922C-035F-409D-A4B1-49801954F57E}

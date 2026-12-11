@@ -5,6 +5,8 @@ namespace TraduSaga.Processing.TextProcessing
 {
     internal static class TranslationOutputPipeline
     {
+        public static bool IsUsableTranslation(string translation) => !string.IsNullOrWhiteSpace(translation);
+
         public static async Task<(string Translation, string DisplayText)> TranslateAsync(
             string dialogueText, string speakerText, Func<string, Task<string>> translate)
         {
