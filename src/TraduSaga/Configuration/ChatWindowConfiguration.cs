@@ -41,6 +41,24 @@ namespace TraduSaga.Configuration
             set => SetProperty(ref _translationBorderEnabled, value);
         }
 
+        public bool TranslationRoundedCornersEnabled
+        {
+            get => _translationRoundedCornersEnabled;
+            set => SetProperty(ref _translationRoundedCornersEnabled, value);
+        }
+
+        public int TranslationCornerRadius
+        {
+            get => _translationCornerRadius;
+            set => SetProperty(ref _translationCornerRadius, Math.Clamp(value, 0, 32));
+        }
+
+        public int TranslationPadding
+        {
+            get => _translationPadding;
+            set => SetProperty(ref _translationPadding, Math.Clamp(value, 0, 40));
+        }
+
         public bool WindowShadowEnabled
         {
             get => _windowShadowEnabled;
@@ -167,6 +185,9 @@ namespace TraduSaga.Configuration
         private Color _fontColor = Color.FromRgb(255, 255, 255);
         private Color _translationBorderColor = Color.FromRgb(255, 255, 255);
         private bool _translationBorderEnabled;
+        private bool _translationRoundedCornersEnabled;
+        private int _translationCornerRadius = 8;
+        private int _translationPadding = 10;
         private bool _windowShadowEnabled;
         private double _windowShadowOpacity = 35;
         private int _windowShadowBlur = 8;

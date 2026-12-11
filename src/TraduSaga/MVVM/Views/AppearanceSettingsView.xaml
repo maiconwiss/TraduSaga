@@ -159,6 +159,18 @@
                             <Label Content="{DynamicResource Str.AppearanceSettings.BorderColor}" Style="{StaticResource ControlCaptionLabel}" />
                         </StackPanel>
                         <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <ToggleButton IsChecked="{Binding Model.TranslationRoundedCornersEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.RoundedCorners}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <controls:NumericInput Width="84" Minimum="0" Maximum="32" Value="{Binding Model.TranslationCornerRadius, Mode=TwoWay}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.CornerRadius}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <controls:NumericInput Width="84" Minimum="0" Maximum="40" Value="{Binding Model.TranslationPadding, Mode=TwoWay}" />
+                            <Label Content="{DynamicResource Str.AppearanceSettings.TranslationPadding}" Style="{StaticResource ControlCaptionLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
                             <ToggleButton IsChecked="{Binding Model.WindowShadowEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
                             <Label Content="{DynamicResource Str.AppearanceSettings.WindowShadow}" Style="{StaticResource ControlCaptionLabel}" />
                         </StackPanel>

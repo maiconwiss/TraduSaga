@@ -107,6 +107,9 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">tras un periodo de inactividad</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Caja de traducción</system:String>
+    <system:String x:Key="Str.AppearanceSettings.RoundedCorners">Esquinas redondeadas</system:String>
+    <system:String x:Key="Str.AppearanceSettings.CornerRadius">Radio de las esquinas (DIPs)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationPadding">Margen interno (DIPs)</system:String>
     <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Borde de color</system:String>
     <system:String x:Key="Str.AppearanceSettings.BorderColor">Color del borde</system:String>
     <system:String x:Key="Str.AppearanceSettings.WindowShadow">Sombra exterior</system:String>

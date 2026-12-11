@@ -67,7 +67,10 @@ public class WindowSettingsPersistenceTests
                 TextShadowEnabled = true,
                 TextShadowOpacity = 73,
                 TextShadowBlur = 4,
-                TranslationFontFamily = "Arial"
+                TranslationFontFamily = "Arial",
+                TranslationRoundedCornersEnabled = true,
+                TranslationCornerRadius = 13,
+                TranslationPadding = 22
             };
             var storage = CreateStorage(new ScreenCaptureConfiguration(), new TranslationWindowGeometry(), path,
                 protection, secretStore, appearance);
@@ -88,6 +91,9 @@ public class WindowSettingsPersistenceTests
             Assert.Equal(73, restoredAppearance.TextShadowOpacity);
             Assert.Equal(4, restoredAppearance.TextShadowBlur);
             Assert.Equal("Arial", restoredAppearance.TranslationFontFamily);
+            Assert.True(restoredAppearance.TranslationRoundedCornersEnabled);
+            Assert.Equal(13, restoredAppearance.TranslationCornerRadius);
+            Assert.Equal(22, restoredAppearance.TranslationPadding);
         }
         finally
         {

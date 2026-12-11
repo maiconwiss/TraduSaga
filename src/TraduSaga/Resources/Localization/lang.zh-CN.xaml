@@ -104,6 +104,9 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">消失时间</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">翻译窗口</system:String>
+    <system:String x:Key="Str.AppearanceSettings.RoundedCorners">&#x5706;&#x89D2;</system:String>
+    <system:String x:Key="Str.AppearanceSettings.CornerRadius">&#x5706;&#x89D2;&#x534A;&#x5F84; (DIPs)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationPadding">&#x5185;&#x8FB9;&#x8DDD; (DIPs)</system:String>
     <system:String x:Key="Str.AppearanceSettings.ColoredBorder">彩色边框</system:String>
     <system:String x:Key="Str.AppearanceSettings.BorderColor">边框颜色</system:String>
     <system:String x:Key="Str.AppearanceSettings.WindowShadow">外部阴影</system:String>

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
@@ -11,6 +12,7 @@ using System.Windows.Media.Imaging;
 using TraduSaga.Configuration;
 using TraduSaga.Infrastructure;
 using TraduSaga.MVVM.Views;
+using System.Xml.Serialization;
 
 namespace TraduSaga.Security.Tests;
 
@@ -26,7 +28,44 @@ public class TranslationAppearanceConfigurationTests
         Assert.False(configuration.TranslationBorderEnabled);
         Assert.False(configuration.WindowShadowEnabled);
         Assert.False(configuration.TextShadowEnabled);
+        Assert.False(configuration.TranslationRoundedCornersEnabled);
+        Assert.Equal(8, configuration.TranslationCornerRadius);
+        Assert.Equal(10, configuration.TranslationPadding);
         Assert.Equal(SystemFonts.MessageFontFamily.Source, configuration.TranslationFontFamily);
+    }
+
+    [Fact]
+    public void ConfigurationDeserializationWithoutNewProperties_PreservesCurrentDefaults()
+    {
+        var serializer = new XmlSerializer(typeof(ChatWindowConfiguration));
+        using var reader = new StringReader("<ChatWindowConfiguration><TranslationBorderEnabled>true</TranslationBorderEnabled></ChatWindowConfiguration>");
+
+        var configuration = Assert.IsType<ChatWindowConfiguration>(serializer.Deserialize(reader));
+
+        Assert.True(configuration.TranslationBorderEnabled);
+        Assert.False(configuration.TranslationRoundedCornersEnabled);
+        Assert.Equal(8, configuration.TranslationCornerRadius);
+        Assert.Equal(10, configuration.TranslationPadding);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(33, 32)]
+    public void TranslationCornerRadius_IsClampedToZeroThroughThirtyTwo(int input, int expected)
+    {
+        var configuration = new ChatWindowConfiguration { TranslationCornerRadius = input };
+
+        Assert.Equal(expected, configuration.TranslationCornerRadius);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(41, 40)]
+    public void TranslationPadding_IsClampedToZeroThroughForty(int input, int expected)
+    {
+        var configuration = new ChatWindowConfiguration { TranslationPadding = input };
+
+        Assert.Equal(expected, configuration.TranslationPadding);
     }
 
     [Theory]
@@ -292,6 +331,41 @@ public class TranslationAppearanceConfigurationTests
             var shadow = Assert.IsType<DropShadowEffect>(surface.Effect);
             Assert.Equal(0.25, shadow.Opacity);
             Assert.Equal(9, shadow.BlurRadius);
+        });
+    }
+
+    [Fact]
+    public void TranslationSurface_AppliesConfiguredCornerRadiusAndUniformTextPadding()
+    {
+        RunOnSta(() =>
+        {
+            var configuration = new ChatWindowConfiguration
+            {
+                TranslationRoundedCornersEnabled = true,
+                TranslationCornerRadius = 12,
+                TranslationPadding = 24
+            };
+            var surface = new Border();
+            var text = new RichTextBox();
+            text.Measure(new Size(200, 100));
+            text.Arrange(new Rect(0, 0, 200, 100));
+
+            TranslationSurfaceStyle.Apply(surface, configuration);
+            TranslationSurfaceStyle.ApplyTextPadding(text, configuration);
+            TranslationSurfaceStyle.ApplyTextClip(text, configuration);
+
+            Assert.Equal(new CornerRadius(12), surface.CornerRadius);
+            Assert.Equal(new Thickness(24), text.Padding);
+            var clip = Assert.IsType<RectangleGeometry>(text.Clip);
+            Assert.Equal(new Rect(0, 0, text.ActualWidth, text.ActualHeight), clip.Rect);
+            Assert.Equal(12, clip.RadiusX);
+            Assert.Equal(12, clip.RadiusY);
+
+            configuration.TranslationRoundedCornersEnabled = false;
+            TranslationSurfaceStyle.Apply(surface, configuration);
+            TranslationSurfaceStyle.ApplyTextClip(text, configuration);
+            Assert.Equal(new CornerRadius(0), surface.CornerRadius);
+            Assert.Null(text.Clip);
         });
     }
 
