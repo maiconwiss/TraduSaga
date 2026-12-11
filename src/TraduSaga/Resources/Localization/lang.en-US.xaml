@@ -104,6 +104,9 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">after inactivity</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Translation box</system:String>
+    <system:String x:Key="Str.AppearanceSettings.RoundedCorners">Rounded corners</system:String>
+    <system:String x:Key="Str.AppearanceSettings.CornerRadius">Corner radius (DIPs)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationPadding">Inner padding (DIPs)</system:String>
     <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Colored border</system:String>
     <system:String x:Key="Str.AppearanceSettings.BorderColor">Border color</system:String>
     <system:String x:Key="Str.AppearanceSettings.WindowShadow">Outer shadow</system:String>

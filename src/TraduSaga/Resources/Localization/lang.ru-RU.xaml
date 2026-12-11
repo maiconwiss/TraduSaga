@@ -105,6 +105,9 @@
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">после бездействия</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">мс</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Окно перевода</system:String>
+    <system:String x:Key="Str.AppearanceSettings.RoundedCorners">&#x421;&#x43A;&#x440;&#x443;&#x433;&#x43B;&#x435;&#x43D;&#x43D;&#x44B;&#x435; &#x443;&#x433;&#x43B;&#x44B;</system:String>
+    <system:String x:Key="Str.AppearanceSettings.CornerRadius">&#x420;&#x430;&#x434;&#x438;&#x443;&#x441; &#x443;&#x433;&#x43B;&#x43E;&#x432; (DIPs)</system:String>
+    <system:String x:Key="Str.AppearanceSettings.TranslationPadding">&#x412;&#x43D;&#x443;&#x442;&#x440;&#x435;&#x43D;&#x43D;&#x438;&#x439; &#x43E;&#x442;&#x441;&#x442;&#x443;&#x43F; (DIPs)</system:String>
     <system:String x:Key="Str.AppearanceSettings.ColoredBorder">Цветная рамка</system:String>
     <system:String x:Key="Str.AppearanceSettings.BorderColor">Цвет рамки</system:String>
     <system:String x:Key="Str.AppearanceSettings.WindowShadow">Внешняя тень</system:String>

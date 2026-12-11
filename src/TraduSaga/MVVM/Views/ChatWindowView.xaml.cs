@@ -126,6 +126,9 @@ namespace TraduSaga.MVVM.Views
                 || e.PropertyName == nameof(ChatWindowConfiguration.BackgroundOpacity)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TranslationBorderEnabled)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TranslationBorderColor)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationRoundedCornersEnabled)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationCornerRadius)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationPadding)
                 || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowEnabled)
                 || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowOpacity)
                 || e.PropertyName == nameof(ChatWindowConfiguration.WindowShadowBlur))
@@ -139,6 +142,7 @@ namespace TraduSaga.MVVM.Views
                 || e.PropertyName == nameof(ChatWindowConfiguration.TextAlignment)
                 || e.PropertyName == nameof(ChatWindowConfiguration.LineSpacing)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TranslationFontFamily)
+                || e.PropertyName == nameof(ChatWindowConfiguration.TranslationPadding)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowEnabled)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowOpacity)
                 || e.PropertyName == nameof(ChatWindowConfiguration.TextShadowBlur))
@@ -151,6 +155,8 @@ namespace TraduSaga.MVVM.Views
         {
             TranslationSurfaceStyle.Apply(TranslationSurface, _configuration);
             rtbChat.Margin = TranslationSurface.Margin;
+            TranslationSurfaceStyle.ApplyTextPadding(rtbChat, _configuration);
+            TranslationSurfaceStyle.ApplyTextClip(rtbChat, _configuration);
         }
 
         private double GetTranslationTextWidth()
@@ -207,6 +213,10 @@ namespace TraduSaga.MVVM.Views
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             SaveWindowGeometry();
+            if (_configuration != null)
+            {
+                TranslationSurfaceStyle.ApplyTextClip(rtbChat, _configuration);
+            }
             UpdateTranslationBlockWidths();
         }
 
