@@ -49,6 +49,16 @@ jobs:
     - name: Report vulnerable packages
       run: dotnet list $env:Solution_Name package --vulnerable --include-transitive
 
+    - name: Run unit tests and collect coverage
+      run: dotnet test tests\TraduSaga.UnitTests\TraduSaga.UnitTests.csproj --configuration Release --no-restore -p:SkipPredictionModelCopy=true -p:DebugSymbols=true -p:DebugType=portable --collect:"XPlat Code Coverage" --settings tests\TraduSaga.UnitTests\coverlet.runsettings --results-directory artifacts\coverage
+
+    - name: Upload unit test coverage
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: unit-test-coverage-${{ github.run_id }}
+        path: artifacts/coverage/**/coverage.cobertura.xml
+        if-no-files-found: error
+
     - name: Run security tests
       run: dotnet test tests\TraduSaga.Security.Tests\TraduSaga.Security.Tests.csproj --configuration Release --no-restore -p:SkipPredictionModelCopy=true
 

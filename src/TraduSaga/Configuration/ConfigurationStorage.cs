@@ -39,6 +39,18 @@ namespace TraduSaga.Configuration
             ISecretStore secretStore,
             ILogger<ConfigurationStorage> logger,
             string configurationPath = null)
+            : this(serviceProvider, dataProtectionService, secretStore, logger, configurationPath,
+                configurationPath == null ? GetDefaultConfigurationPath(Environment.SpecialFolder.ApplicationData) : null)
+        {
+        }
+
+        internal ConfigurationStorage(
+            IServiceProvider serviceProvider,
+            IDataProtectionService dataProtectionService,
+            ISecretStore secretStore,
+            ILogger<ConfigurationStorage> logger,
+            string configurationPath,
+            string legacyConfigurationPath)
         {
             this._logger = logger;
             _serviceProvider = serviceProvider;
@@ -46,9 +58,7 @@ namespace TraduSaga.Configuration
             _secretStore = secretStore;
             _configurationTypes = new List<Type>();
             _configurationPath = configurationPath ?? GetDefaultConfigurationPath(Environment.SpecialFolder.LocalApplicationData);
-            _legacyConfigurationPath = configurationPath == null
-                ? GetDefaultConfigurationPath(Environment.SpecialFolder.ApplicationData)
-                : null;
+            _legacyConfigurationPath = legacyConfigurationPath;
             _saveTimer = new Timer(_ => SaveConfiguration(), null, Timeout.Infinite, Timeout.Infinite);
         }
 

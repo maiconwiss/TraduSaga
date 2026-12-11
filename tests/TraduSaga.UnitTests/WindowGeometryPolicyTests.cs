@@ -2,7 +2,7 @@ using System.Drawing;
 using System.Windows;
 using TraduSaga.Configuration;
 
-namespace TraduSaga.Security.Tests;
+namespace TraduSaga.UnitTests;
 
 public class WindowGeometryPolicyTests
 {
@@ -71,5 +71,19 @@ public class WindowGeometryPolicyTests
         Assert.False(WindowGeometryPolicy.IsCaptureAreaValid(new RectangleF(1800, 100, 300, 300), monitors));
         Assert.False(WindowGeometryPolicy.IsCaptureAreaValid(new RectangleF(-10, 100, 300, 300), monitors));
         Assert.False(WindowGeometryPolicy.IsCaptureAreaValid(new RectangleF(100, 100, 0, 300), monitors));
+    }
+
+    [Fact]
+    public void CaptureAndSpeakerAreas_RejectNonFiniteCoordinatesAndDimensions()
+    {
+        var capture = new RectangleF(0, 0, 1920, 1080);
+        RectangleF[] monitors = [capture];
+
+        Assert.False(WindowGeometryPolicy.IsCaptureAreaValid(
+            new RectangleF(float.NaN, 0, 100, 100), monitors));
+        Assert.False(WindowGeometryPolicy.IsCaptureAreaValid(
+            new RectangleF(0, 0, float.PositiveInfinity, 100), monitors));
+        Assert.False(WindowGeometryPolicy.IsSpeakerAreaWithinCaptureArea(
+            new RectangleF(float.NegativeInfinity, 10, 20, 20), capture));
     }
 }

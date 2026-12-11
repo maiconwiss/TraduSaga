@@ -24,6 +24,7 @@ namespace TraduSaga.Processing.TextProcessing
         private const double TRANSLATED_SIMILARITY_THRESHOLD = 0.955;
 
         private readonly object _cacheLock = new object();
+        private readonly TimeProvider _timeProvider;
 
         private DateTime? _cachedDateTime;
         private Guid _iterationId = Guid.NewGuid();
@@ -33,7 +34,13 @@ namespace TraduSaga.Processing.TextProcessing
         private readonly LimitedQueue<(string, Guid)> _cachedTranslated;
 
         public TextResultCacheService()
+            : this(TimeProvider.System)
         {
+        }
+
+        internal TextResultCacheService(TimeProvider timeProvider)
+        {
+            _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
             _cachedTranslated = new LimitedQueue<(string, Guid)>(CACHE_TRANSLATED_DEF_CAPACITY);
             _cachedTexts = new LimitedDictionary<string, float>(CACHE_DEF_CAPACITY, StringComparer.OrdinalIgnoreCase);
             _cachedTextsCurrentIteration = new List<KeyValuePair<string, float>>(CACHE_DEF_CAPACITY);
@@ -122,7 +129,7 @@ namespace TraduSaga.Processing.TextProcessing
             try
             {
                 if (_cachedDateTime.HasValue &&
-                    _cachedDateTime.Value < DateTime.UtcNow.AddMilliseconds(CacheLifeTimeMs * -1))
+                    _cachedDateTime.Value < _timeProvider.GetUtcNow().UtcDateTime.AddMilliseconds(CacheLifeTimeMs * -1))
                 {
                     _cachedTexts.Clear();
                 }
@@ -135,7 +142,7 @@ namespace TraduSaga.Processing.TextProcessing
             }
             finally
             {
-                _cachedDateTime = DateTime.UtcNow;
+                _cachedDateTime = _timeProvider.GetUtcNow().UtcDateTime;
             }
 
             return false;

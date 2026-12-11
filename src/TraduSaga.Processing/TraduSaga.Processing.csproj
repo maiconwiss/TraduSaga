@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TraduSaga.Security.Tests" />
+    <InternalsVisibleTo Include="TraduSaga.UnitTests" />
   </ItemGroup>
 
 </Project>
