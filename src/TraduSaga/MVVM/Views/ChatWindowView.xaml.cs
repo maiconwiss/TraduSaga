@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
@@ -26,6 +27,8 @@ namespace TraduSaga.MVVM.Views
         private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
         private bool _restoringGeometry;
         private ChatWindowConfiguration _configuration;
+        private Block _currentTranslationBlock;
+        private readonly List<Block> _informationalBlocks = new List<Block>();
 
         public ChatWindowView()
         {
@@ -39,20 +42,118 @@ namespace TraduSaga.MVVM.Views
 
         private void ModelOnChatItemAdded(object sender, ChatItemAddedEventArgs e)
         {
-            AppendTextBlock(e.Text, e.TextType);
+            var block = AppendTextBlock(e.Text, e.TextType);
+            if (e.TextType == TextTypes.Info && block != null)
+            {
+                _informationalBlocks.Add(block);
+            }
+        }
+
+        private void ModelOnInformationalChatItemsRemoved(object sender, EventArgs e)
+        {
+            RemoveInformationalBlocks(rtbChat.Document.Blocks, _informationalBlocks);
         }
 
         private void RemoveFirstTextBlocks(int numberBlocks)
         {
             var blocksCollection = rtbChat.Document.Blocks;
-            var toDelete = Math.Min(numberBlocks, blocksCollection.Count);
-            for (var i = 0; i < toDelete; i++)
+            var removed = 0;
+            var block = blocksCollection.FirstBlock;
+            while (block != null && removed < numberBlocks)
             {
-                blocksCollection.Remove(blocksCollection.FirstBlock);
+                var nextBlock = block.NextBlock;
+                if (!ReferenceEquals(block, _currentTranslationBlock))
+                {
+                    _informationalBlocks.Remove(block);
+                    blocksCollection.Remove(block);
+                    removed++;
+                }
+                block = nextBlock;
             }
         }
 
-        private void AppendTextBlock(string text, TextTypes textType)
+        private void ModelOnTranslationSelectionChanged(object sender, EventArgs e)
+        {
+            var blocks = rtbChat.Document.Blocks;
+            var text = (DataContext as ChatWindowViewModel)?.Model.CurrentTranslationText;
+            if (string.IsNullOrEmpty(text))
+            {
+                _currentTranslationBlock = ReplaceTranslationBlock(blocks, _currentTranslationBlock, null);
+                return;
+            }
+
+            var translationBlock = ChatTextBlockFactory.Create(text, TextTypes.Translation,
+                GetRunInstance(TextTypes.Translation), _configuration,
+                _configuration.TextShadowEnabled ? GetTranslationTextWidth() : 0,
+                fontTextBlockInstance.LineHeight, fontTextBlockInstance.TextAlignment);
+            _currentTranslationBlock = ReplaceTranslationBlock(blocks, _currentTranslationBlock, translationBlock);
+            if (_currentTranslationBlock == null)
+            {
+                return;
+            }
+
+            rtbChat.CaretPosition = rtbChat.Document.ContentStart;
+            rtbChat.ScrollToHome();
+        }
+
+        private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            var model = (DataContext as ChatWindowViewModel)?.Model;
+            if (model == null || !TryNavigateTranslationHistory(model, IsMouseOver, e.Delta))
+            {
+                return;
+            }
+
+            e.Handled = true;
+        }
+
+        internal static Block ReplaceTranslationBlock(BlockCollection blocks, Block current, Block replacement)
+        {
+            if (current != null && blocks.Contains(current))
+            {
+                blocks.Remove(current);
+            }
+
+            if (replacement != null)
+            {
+                if (blocks.FirstBlock == null)
+                {
+                    blocks.Add(replacement);
+                }
+                else
+                {
+                    blocks.InsertBefore(blocks.FirstBlock, replacement);
+                }
+            }
+
+            return replacement;
+        }
+
+        internal static bool TryNavigateTranslationHistory(ChatWindowModel model, bool pointerOverWindow, int wheelDelta)
+        {
+            if (!pointerOverWindow || model.TranslationHistoryCount == 0 || wheelDelta == 0)
+            {
+                return false;
+            }
+
+            model.NavigateTranslationHistory(wheelDelta > 0 ? -1 : 1);
+            return true;
+        }
+
+        internal static void RemoveInformationalBlocks(BlockCollection blocks, IList<Block> informationalBlocks)
+        {
+            foreach (var block in informationalBlocks)
+            {
+                if (blocks.Contains(block))
+                {
+                    blocks.Remove(block);
+                }
+            }
+
+            informationalBlocks.Clear();
+        }
+
+        private Block AppendTextBlock(string text, TextTypes textType)
         {
             var translationWidth = textType == TextTypes.Translation && _configuration.TextShadowEnabled
                 ? GetTranslationTextWidth()
@@ -61,13 +162,14 @@ namespace TraduSaga.MVVM.Views
                 translationWidth, fontTextBlockInstance.LineHeight, fontTextBlockInstance.TextAlignment);
             if (block == null)
             {
-                return;
+                return null;
             }
 
             rtbChat.CaretPosition = rtbChat.CaretPosition.DocumentEnd;
             rtbChat.Document.Blocks.Add(block);
 
             rtbChat.ScrollToEnd();
+            return block;
         }
 
         private void rtbChat_MouseDown(object sender, MouseButtonEventArgs e)
@@ -102,6 +204,8 @@ namespace TraduSaga.MVVM.Views
 
             viewModel.Model.ChatItemAdded += ModelOnChatItemAdded;
             viewModel.Model.ChatFirstItemsRemoved += ModelOnChatFirstItemsRemoved;
+            viewModel.Model.InformationalChatItemsRemoved += ModelOnInformationalChatItemsRemoved;
+            viewModel.Model.TranslationSelectionChanged += ModelOnTranslationSelectionChanged;
             _configuration = viewModel.Model.Configuration;
             _configuration.ExcludeFromCaptueChanged += Configuration_ExcludeFromCaptueChanged;
             _configuration.PropertyChanged += ConfigurationOnPropertyChanged;
@@ -109,6 +213,7 @@ namespace TraduSaga.MVVM.Views
             UpdateTranslationSurface();
 
             ExcludeFromCapture(viewModel.Model.Configuration.ExcludeFromCaptue);
+            ModelOnTranslationSelectionChanged(viewModel.Model, EventArgs.Empty);
         }
 
         private void ChatWindowView_Closed(object sender, EventArgs e)
@@ -117,6 +222,14 @@ namespace TraduSaga.MVVM.Views
             {
                 _configuration.ExcludeFromCaptueChanged -= Configuration_ExcludeFromCaptueChanged;
                 _configuration.PropertyChanged -= ConfigurationOnPropertyChanged;
+            }
+
+            if (DataContext is ChatWindowViewModel viewModel)
+            {
+                viewModel.Model.ChatItemAdded -= ModelOnChatItemAdded;
+                viewModel.Model.ChatFirstItemsRemoved -= ModelOnChatFirstItemsRemoved;
+                viewModel.Model.InformationalChatItemsRemoved -= ModelOnInformationalChatItemsRemoved;
+                viewModel.Model.TranslationSelectionChanged -= ModelOnTranslationSelectionChanged;
             }
         }
 
