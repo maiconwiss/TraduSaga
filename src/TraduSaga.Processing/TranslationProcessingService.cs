@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using OpenCvSharp;
 using TraduSaga.Infrastructure;
+using TraduSaga.Infrastructure.Language;
 using TraduSaga.OCR;
 using TraduSaga.OCR.Configuration;
 using TraduSaga.Processing.Configuration;
@@ -31,9 +32,9 @@ namespace TraduSaga.Processing
         private readonly ICapturerFactory _capturerFactory;
         private readonly ISpeakerAreaConfiguration _captureConfiguration;
         private readonly IChatTextMediator _chatTextMediator;
-        private readonly OcrEnginesFactory _enginesFactory;
-        private readonly TranslatorFactory _translatorFactory;
-        private readonly TtsFactory _ttsFactory;
+        private readonly Func<OcrGeneralConfiguration, Languages, IOCREngine[]> _getEngines;
+        private readonly Func<TranslationConfiguration, ITranslator> _createTranslator;
+        private readonly Func<TtsConfiguration, ITTSEngine> _createTtsEngine;
         private readonly TtsConfiguration _ttsConfiguration;
         private readonly TextDetectionProvider _textProvider;
         private readonly TextResultCacheService _textResultCacheService;
@@ -50,10 +51,13 @@ namespace TraduSaga.Processing
         private TextProcessingConfiguration _textProcessingConfiguration;
 
         private CancellationTokenSource _ctSource;
+        private Task _processingTask;
         private IScreenCapturer _capturer;
         private IScreenCapturer _onceTimeCapturer;
 
         private long _lastTranslatedTextTicks;
+
+        internal Task ProcessingTask => _processingTask;
 
         private const float MIN_SCORE_THRESHOLD = 2.1f;
         
@@ -62,6 +66,22 @@ namespace TraduSaga.Processing
             TextDetectionProvider textProvider, TranslationConfiguration translationConfiguration, OcrGeneralConfiguration ocrConfiguration, 
             TextResultCacheService textResultCacheService, TextProcessingConfiguration textConfiguration,
             IProviderConsentService providerConsentService, ILogger<TranslationProcessingService> logger)
+            : this(capturerFactory, captureConfiguration, chatTextMediator,
+                (configuration, language) => ocrEnginesFactory.GetEngines(configuration.OcrConfigurations, language).ToArray(),
+                translationFactory.CreateTranslator,
+                ttsFactory.CreateTtsEngine,
+                ttsConfiguration, textProvider, translationConfiguration, ocrConfiguration,
+                textResultCacheService, textConfiguration, providerConsentService, logger)
+        {
+        }
+
+        internal TranslationProcessingService(ICapturerFactory capturerFactory, ISpeakerAreaConfiguration captureConfiguration,
+            IChatTextMediator chatTextMediator, Func<OcrGeneralConfiguration, Languages, IOCREngine[]> getEngines,
+            Func<TranslationConfiguration, ITranslator> createTranslator, Func<TtsConfiguration, ITTSEngine> createTtsEngine,
+            TtsConfiguration ttsConfiguration, TextDetectionProvider textProvider, TranslationConfiguration translationConfiguration,
+            OcrGeneralConfiguration ocrConfiguration, TextResultCacheService textResultCacheService,
+            TextProcessingConfiguration textConfiguration, IProviderConsentService providerConsentService,
+            ILogger<TranslationProcessingService> logger)
         {
             _logger = logger;
             _captureConfiguration = captureConfiguration;
@@ -69,14 +89,14 @@ namespace TraduSaga.Processing
             _capturerFactory = capturerFactory;
             _translationConfiguration = translationConfiguration;
             _ocrGeneralConfiguration = ocrConfiguration;
-            _enginesFactory = ocrEnginesFactory;
+            _getEngines = getEngines;
             _textProvider = textProvider;
             _textResultCacheService = textResultCacheService;
             _providerConsentService = providerConsentService;
-            _translatorFactory = translationFactory;
-            _ttsFactory = ttsFactory;
+            _createTranslator = createTranslator;
+            _createTtsEngine = createTtsEngine;
             _ttsConfiguration = ttsConfiguration;
-            _ttsEngine = ttsFactory.CreateTtsEngine(ttsConfiguration);
+            _ttsEngine = createTtsEngine(ttsConfiguration);
             _textProcessingConfiguration = textConfiguration;
             _engines = InitializeEngines();
             _translatorContext = CreateTranslatorContext();
@@ -89,7 +109,7 @@ namespace TraduSaga.Processing
 
         public void StartProcessing()
         {
-            if (IsStarted)
+            if (IsStarted || (_processingTask != null && !_processingTask.IsCompleted))
             {
                 return;
             }
@@ -101,8 +121,14 @@ namespace TraduSaga.Processing
             }
 
             _lastTranslatedTextTicks = DateTime.UtcNow.Ticks;
+            _ctSource?.Dispose();
             _ctSource = new CancellationTokenSource();
-            Task.Factory.StartNew(() => TranslateInternal(_ctSource.Token));
+            var cancellationToken = _ctSource.Token;
+            _processingTask = Task.Factory.StartNew(
+                () => TranslateInternal(cancellationToken),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
 
             _chatTextMediator.SendText("Translation started", TextTypes.Info);
         }
@@ -120,7 +146,7 @@ namespace TraduSaga.Processing
 
         public void StopProcessing()
         {
-            _ctSource.Cancel();
+            _ctSource?.Cancel();
 
             _chatTextMediator.SendText("Translation finished", TextTypes.Info);
         }
@@ -246,7 +272,8 @@ namespace TraduSaga.Processing
 
                         if (readyCandidate != null && activeTranslationTasks.Count < MAX_TRANSLATE_TASK_POOL)
                         {
-                            activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId, readyCandidate.SpeakerText));
+                            activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId,
+                                readyCandidate.SpeakerText, cancellationToken));
                             readyCandidate = null;
                             readyCandidateIterationId = Guid.Empty;
                         }
@@ -284,7 +311,8 @@ namespace TraduSaga.Processing
                         {
                             if (candidateUpdate.Result != null)
                             {
-                                activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId, candidateUpdate.Result.SpeakerText));
+                                activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId,
+                                    candidateUpdate.Result.SpeakerText, cancellationToken));
                             }
 
                             if (progressiveCandidate.HasPending)
@@ -408,6 +436,11 @@ namespace TraduSaga.Processing
                 }
             }
             _textResultCacheService.Reset();
+            lock (_obj)
+            {
+                _capturer?.Dispose();
+                _capturer = null;
+            }
             _logger.LogTrace("Translation finished");
         }
 
@@ -465,8 +498,14 @@ namespace TraduSaga.Processing
             }
         }
 
-        private async Task TranslateTextAsync(string text, Guid iterationId, string speakerText = null)
+        private async Task TranslateTextAsync(string text, Guid iterationId, string speakerText = null,
+            CancellationToken cancellationToken = default)
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             var translatorContext = _translatorContext;
             if (_translationConfiguration.TranslateFromLang != _translationConfiguration.TranslateToLang
                 && !await _providerConsentService.EnsureGrantedAsync(translatorContext.Provider).ConfigureAwait(false))
@@ -474,14 +513,15 @@ namespace TraduSaga.Processing
                 return;
             }
 
-            if (!ReferenceEquals(translatorContext, _translatorContext))
+            if (cancellationToken.IsCancellationRequested || !ReferenceEquals(translatorContext, _translatorContext))
             {
                 return;
             }
 
             var (translation, displayedTranslation) = await TranslationOutputPipeline.TranslateAsync(
                 text, speakerText, dialogue => translatorContext.Translator.TranslateTextAsync(dialogue)).ConfigureAwait(false);
-            if (TranslationOutputPipeline.IsUsableTranslation(translation)
+            if (!cancellationToken.IsCancellationRequested
+                && TranslationOutputPipeline.IsUsableTranslation(translation)
                 && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
             {
                 Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
@@ -571,18 +611,25 @@ namespace TraduSaga.Processing
                 _textProvider.Language = _translationConfiguration.TranslateFromLang;
             }
 
-            _translatorContext = CreateTranslatorContext();
+            if (e.PropertyName == nameof(_translationConfiguration.TranslateFromLang)
+                || e.PropertyName == nameof(_translationConfiguration.TranslateToLang)
+                || e.PropertyName == nameof(_translationConfiguration.Translator)
+                || e.PropertyName == nameof(_translationConfiguration.DeeplApiKey)
+                || e.PropertyName == nameof(_translationConfiguration.YandexApiKey))
+            {
+                _translatorContext = CreateTranslatorContext();
+            }
         }
 
         private TranslatorContext CreateTranslatorContext() =>
-            TranslatorContext.Create(_translationConfiguration, _translatorFactory);
+            TranslatorContext.Create(_translationConfiguration, _createTranslator(_translationConfiguration));
 
         private void TtsConfigurationOnPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(_ttsConfiguration.TtsLanguage)
                 || e.PropertyName == nameof(_ttsConfiguration.TtsSystem))
             {
-                var newTtsEngine = _ttsFactory.CreateTtsEngine(_ttsConfiguration);
+                var newTtsEngine = _createTtsEngine(_ttsConfiguration);
                 lock (_ttsLock)
                 {
                     _ttsEngine.Dispose();
@@ -598,9 +645,7 @@ namespace TraduSaga.Processing
 
         private IOCREngine[] InitializeEngines()
         {
-            return _enginesFactory
-                .GetEngines(_ocrGeneralConfiguration.OcrConfigurations, _translationConfiguration.TranslateFromLang)
-                .ToArray();
+            return _getEngines(_ocrGeneralConfiguration, _translationConfiguration.TranslateFromLang);
         }
 
         public void Dispose()

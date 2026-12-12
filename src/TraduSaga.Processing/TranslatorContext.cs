@@ -27,11 +27,18 @@ namespace TraduSaga.Processing
             TranslationConfiguration configuration,
             TranslatorFactory translatorFactory)
         {
+            return Create(configuration, translatorFactory.CreateTranslator(configuration));
+        }
+
+        public static TranslatorContext Create(
+            TranslationConfiguration configuration,
+            ITranslator translator)
+        {
             return new TranslatorContext(
                 configuration.Translator,
                 configuration.TranslateFromLang,
                 configuration.TranslateToLang,
-                translatorFactory.CreateTranslator(configuration));
+                translator);
         }
     }
 }
