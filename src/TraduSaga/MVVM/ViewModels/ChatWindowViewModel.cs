@@ -76,6 +76,12 @@ namespace TraduSaga.MVVM.ViewModels
 
         private void ChatTextMediatorOnTextRaised(object sender, TranslatedEventArgs e)
         {
+            if (e.TextType == TextTypes.Translation)
+            {
+                Model.AddTranslation(e.Text);
+                return;
+            }
+
             Model.AddChatItem(e.Text, e.TextType);
         }
 
