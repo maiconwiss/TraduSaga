@@ -59,6 +59,9 @@ jobs:
         path: artifacts/coverage/**/coverage.cobertura.xml
         if-no-files-found: error
 
+    - name: Run headless integration tests
+      run: dotnet test tests\TraduSaga.IntegrationTests\TraduSaga.IntegrationTests.csproj --configuration Release --no-restore -p:SkipPredictionModelCopy=true --filter "Category!=WindowsNative"
+
     - name: Run security tests
       run: dotnet test tests\TraduSaga.Security.Tests\TraduSaga.Security.Tests.csproj --configuration Release --no-restore -p:SkipPredictionModelCopy=true
 
