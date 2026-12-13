@@ -85,33 +85,67 @@ O fluxo pontual usa `ProcessOnce(captureArea)` no mesmo serviço e segue a captu
 
 ## Simulação do processo de tradução
 
-Este mapa acompanha o que o jogador percebe e o que o aplicativo decide durante uma sessão. Os nomes e falas abaixo usam os cenários cobertos pelo teste de integração `StableDialoguePipelineTests`; as observações de quadro são exemplos didáticos, não uma gravação de um jogo real.
+Este mapa acompanha o que o jogador percebe e o que o aplicativo decide durante uma sessão. O ciclo de captura é intencionalmente contínuo enquanto a tradução estiver ligada; o jogador pode encerrá-lo a qualquer momento. Os nomes e falas abaixo usam cenários cobertos pelo teste de integração `StableDialoguePipelineTests`; as observações de quadro são exemplos didáticos, não uma gravação de um jogo real.
 
 ```mermaid
 flowchart TD
-    A[Jogador inicia captura] --> B[App lê um quadro da área escolhida]
-    B --> C{OCR reconheceu fala com validade?}
-    C -- Não --> B
-    C -- Sim --> D[App compara OCRs e seleciona o texto mais confiável]
-    D --> E{É fala nova ou continuação provável?}
-    E -- Ainda pode mudar --> F[Guarda como candidata e observa próximo quadro]
-    F --> G{Mesmo texto confirmado, continuação ou nova fala?}
-    G -- Continuação --> F
-    G -- Mesma fala estável --> H[Fala confirmada]
-    G -- Nova fala distinta --> H
-    H --> I{Já traduzida nesta sessão?}
-    I -- Sim --> B
-    I -- Não --> J{Consentimento para este provedor está autorizado?}
-    J -- Não autorizado --> K[Não envia o texto; aguarda decisão/configuração]
-    K --> B
-    J -- Sim --> L[Envia a fala ao provedor escolhido]
-    L --> M[Recebe tradução]
-    M --> N[Overlay mostra tradução e, se reconhecido, o nome do falante]
-    N --> O{TTS está habilitado?}
-    O -- Sim --> P[Lê a tradução em voz alta]
-    O -- Não --> B
-    P --> B
+    Start[Jogador inicia tradução] --> Active{Sessão ativa?}
+    Stop[Jogador encerra tradução] --> End[Fim da sessão e liberação do capturador]
+    Active -- Não --> End
+    Active -- Sim --> Wait[Esperar o intervalo do ciclo]
+    Wait --> Capacity{Menos de 4 traduções em voo?}
+    Capacity -- Não, aguardar vaga --> Wait
+    Capacity -- Sim --> Capture[Capturar a área da tela]
+    Capture --> CaptureOK{Captura funcionou?}
+    CaptureOK -- Não após tentativas locais --> Recreate[Descartar e recriar capturador]
+    Recreate --> FactoryOK{Fábrica criou capturador?}
+    FactoryOK -- Não --> End
+    FactoryOK -- Sim, sem limite externo de recuperação --> Active
+    CaptureOK -- Sim --> OCR[OCR primário; outros engines quando necessário]
+    OCR --> Valid{Texto candidato válido?}
+    Valid -- Não, repetido ou inválido --> Active
+    Valid -- Sim --> Stable{Candidato confirmado?}
+    Stable -- Não, ainda pode crescer --> Active
+    Stable -- Sim --> Cached{Duplicata no cache?}
+    Cached -- Sim --> Active
+    Cached -- Não --> Consent{Consentimento concedido para o provedor?}
+    Consent -- Não, negado ou cancelado --> Active
+    Consent -- Sim --> Translate[Traduzir com timeout HTTP e tentativas limitadas]
+    Translate --> TranslationOK{Recebeu tradução útil?}
+    TranslationOK -- Não após tentativas --> Error[Registrar/exibir falha]
+    Error --> Active
+    TranslationOK -- Sim --> Overlay[Publicar tradução e falante no overlay]
+    Overlay --> TTS{TTS habilitado?}
+    TTS -- Sim --> Speak[Ler tradução]
+    TTS -- Não --> Active
+    Speak --> Active
+    Active -. O usuário pode parar a qualquer ciclo .-> Stop
 ```
+
+### Temporizadores e limites observados
+
+| Parte | Intervalo/limite no código | O que limita |
+| --- | --- | --- |
+| Primeiro ciclo contínuo | 0 ms de espera inicial (`IterationType.None`) | A primeira captura começa sem pausa de polling configurada. |
+| Ciclos seguintes | 115 ms (curto), 320 ms (completo) ou 620 ms (texto sequencial) | Intervalo entre passagens do loop, escolhido pelo estado da iteração anterior. Não é um número máximo de quadros. |
+| Candidato progressivo | No máximo 10 s desde a primeira observação | Se não confirmar antes, confirma o candidato pendente ao atingir o limite. O loop reduz a espera para o tempo restante. |
+| Captura Direct3D/DXGI | 5 tentativas por chamada; 250 ms entre tentativas; cada aquisição de quadro espera até 100 ms | Limite local de uma chamada de captura. É o capturador preferido no modo contínuo; se sua inicialização falhar, a fábrica tenta BitBlt. |
+| Captura BitBlt | 3 tentativas por chamada; 300 ms entre tentativas | Limite local de uma chamada. GDI não define timeout por tentativa neste código. |
+| Recuperação após falha persistente de captura | Sem limite de recriações no loop externo | O catch descarta e pede outro capturador; a próxima espera usa o intervalo normal de polling (115/320/620 ms conforme estado anterior). Se a fábrica continuar inicializando um capturador que falha ao capturar, a sessão pode repetir isso indefinidamente. O fallback DXGI para BitBlt ocorre se a inicialização falha, não após uma falha durante captura. |
+| Engines OCR | 1 engine primário por quadro e engines adicionais configurados nas checagens completas; sem timeout explícito no `Task.WaitAll` | O total depende das configurações. São análises do quadro, não tentativas de captura repetidas; um engine que não retorna pode deixar esta passagem aguardando indefinidamente. |
+| Traduções simultâneas | No máximo 4 tarefas | Ao chegar a 4, o serviço para de capturar quadros novos até abrir uma vaga; continua acordando conforme o intervalo do ciclo. |
+| Requisição HTTP | 20 s por request, incluindo leitura da resposta | O Google pode chamar dois endpoints sequencialmente dentro de uma tentativa de tradução. |
+| Tentativas do provedor | Até 3 falhas `TranslationException` por chamada; 700 ms entre as tentativas | Cada provedor registra um único container. Na terceira falha a chamada termina; esse container fica bloqueado por 15 min, mas uma chamada futura restaura o primário e pode iniciar outra sequência de até 3 falhas. |
+| Google por fala | Até 3 tentativas do provedor x 2 endpoints por tentativa (até 6 requests); pior caso nominal ~121,4 s | Cada request pode levar 20 s; há dois intervalos entre tentativas de 700 ms. Uma resposta útil encerra antes. |
+| DeepL/Yandex por fala | Até 3 requests; pior caso nominal ~61,4 s | Um request por tentativa e dois intervalos entre tentativas de 700 ms. Erros que não sejam `TranslationException` são propagados sem nova tentativa. |
+| Tradução pontual (`ProcessOnce`) | Uma captura; OCR aguarda todas as engines sem timeout; espera pela tarefa de tradução no máximo 10 s | `Task.Wait(10 s)` não cancela a tarefa pendente; ela pode continuar em segundo plano. |
+| Parada com request de tradução em voo | Não há token de cancelamento passado ao provedor HTTP | A sessão para e o resultado tardio não é publicado, mas o request já iniciado pode continuar até completar ou atingir seus limites. |
+
+Os piores tempos nominais de tradução multiplicam timeouts configurados; não incluem overhead de sistema. O serviço contínuo não define um número máximo de quadros por fala: observa novos quadros até confirmar por estabilidade/repetição ou pelo limite de 10 s.
+
+**Onde o loop é limitado e onde não é:** o polling de tela é ilimitado de propósito enquanto a sessão estiver ativa. Captura tem limite local de 5 ou 3 tentativas por chamada, mas o serviço descarta/recria o capturador depois de uma falha e pode repetir essa recuperação sem limite externo. Portanto, uma falha persistente de captura pode manter o ciclo tentando até o usuário parar ou a fábrica não conseguir criar capturador. Uma fala tem até 3 tentativas do provedor; o Google pode usar 2 endpoints em cada tentativa. Uma fala futura pode iniciar outra sequência. Quatro é o teto de traduções simultâneas, não o limite de tentativas.
+
+No exemplo abaixo, a primeira captura ocorre no primeiro ciclo (sem espera configurada). Depois de uma passagem OCR completa, o próximo ciclo espera 320 ms; a captura e o processamento do quadro anterior somam-se a esse sono. Por isso os valores da tabela de temporizadores são intervalos configurados, não promessa de tempo total de ponta a ponta.
 
 ### Exemplo A: uma fala completa
 
@@ -137,7 +171,21 @@ Este exemplo mostra uma fala que aparece em partes, seguida por outro diálogo. 
 | #4 | `The guard welcomes every traveler to the old harbor` | Texto distinto; a fala anterior continua sendo a confirmada e o novo texto começa outra candidata. | O app não mistura `city` e `harbor`; começa a avaliar a próxima fala. |
 | #5 | `The guard welcomes every traveler to the old harbor` | A nova candidata se repete e confirma a segunda fala. | Uma segunda tradução é iniciada. |
 
+No teste, o ciclo depois do quadro #1 espera 320 ms porque houve uma checagem completa; a continuação parcial no quadro #2 classifica a próxima passagem como curta, então o quadro #3 vem após 115 ms configurados. A confirmação do quadro #3 também deixa o próximo ciclo curto, portanto #4 vem após 115 ms; o quadro #4 faz nova checagem completa, então #5 vem após 320 ms configurados. O tempo real entre quadros ainda inclui o tempo de captura, OCR e processamento da passagem anterior.
+
 No teste correspondente, as entradas do tradutor ficam nesta ordem e uma vez cada: `The guard welcomes every traveler to the old city`, depois `The guard welcomes every traveler to the old harbor`. O TTS também recebe duas falas. A tradução simulada pelo teste usa o prefixo `Translated:`; num jogo real, o texto depende do provedor escolhido.
+
+### Exemplo C: provedor indisponível
+
+Para uma fala no Google, cada tentativa do provedor pode consultar o endpoint principal e, se ele falhar, o endpoint de reserva. Exemplo extremo, com todos os requests expirando no limite:
+
+| Tempo acumulado nominal | Tentativa | Resultado |
+| --- | --- | --- |
+| 0 s a 40 s | 1: endpoint principal (20 s), endpoint reserva (20 s) | Sem resposta válida; espera 700 ms antes de tentar de novo. |
+| 40,7 s a 80,7 s | 2: principal e reserva, até 20 s cada | Falha novamente; espera mais 700 ms. |
+| 81,4 s a 121,4 s | 3: principal e reserva, até 20 s cada | A chamada da fala termina em erro; o serviço registra/exibe falha e volta ao monitoramento. |
+
+Esse é um limite superior nominal por chamada para Google, não o tempo comum de resposta. DeepL/Yandex fazem até um request por tentativa, portanto o limite nominal é 3 x 20 s + 2 x 700 ms = 61,4 s. Uma fala futura pode iniciar uma nova chamada e outro conjunto de tentativas; não existe um teto de tentativas no total de uma sessão ativa.
 
 ### Quando o processo não publica uma fala
 
@@ -148,7 +196,7 @@ No teste correspondente, as entradas do tradutor ficam nesta ordem e uma vez cad
 - **Falha de captura, OCR ou provedor:** o processamento comunica uma mensagem de erro pelo mediator/log conforme o tipo de falha; isso não equivale a uma tradução bem-sucedida no overlay.
 - **TTS desligado:** a tradução ainda pode ser exibida; somente a leitura em voz alta é omitida.
 
-As decisões de estabilidade, validade, cache, consentimento e publicação refletem o código atual e os testes de integração. O diagrama é uma explicação de domínio/processo: não representa threads, temporizadores por quadro ou detalhes internos de implementação além do limite de espera relevante para entender quando uma fala pendente pode avançar.
+As decisões de estabilidade, validade, cache, consentimento e publicação refletem o código atual e os testes de integração. O diagrama mostra o ciclo de negócio; a tabela detalha intervalos e limites por etapa. Nenhuma dessas esperas limita o polling total da sessão.
 
 ## Fronteiras e contratos
 
