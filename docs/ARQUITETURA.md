@@ -83,6 +83,73 @@ sequenceDiagram
 
 O fluxo pontual usa `ProcessOnce(captureArea)` no mesmo serviço e segue a captura/OCR/tradução para uma área fornecida. A sequência não implica que a tradução seja sempre exibida: consentimento ausente, texto inválido ou erro do provedor podem encerrar aquela tentativa.
 
+## Simulação do processo de tradução
+
+Este mapa acompanha o que o jogador percebe e o que o aplicativo decide durante uma sessão. Os nomes e falas abaixo usam os cenários cobertos pelo teste de integração `StableDialoguePipelineTests`; as observações de quadro são exemplos didáticos, não uma gravação de um jogo real.
+
+```mermaid
+flowchart TD
+    A[Jogador inicia captura] --> B[App lê um quadro da área escolhida]
+    B --> C{OCR reconheceu fala com validade?}
+    C -- Não --> B
+    C -- Sim --> D[App compara OCRs e seleciona o texto mais confiável]
+    D --> E{É fala nova ou continuação provável?}
+    E -- Ainda pode mudar --> F[Guarda como candidata e observa próximo quadro]
+    F --> G{Mesmo texto confirmado, continuação ou nova fala?}
+    G -- Continuação --> F
+    G -- Mesma fala estável --> H[Fala confirmada]
+    G -- Nova fala distinta --> H
+    H --> I{Já traduzida nesta sessão?}
+    I -- Sim --> B
+    I -- Não --> J{Consentimento para este provedor está autorizado?}
+    J -- Não autorizado --> K[Não envia o texto; aguarda decisão/configuração]
+    K --> B
+    J -- Sim --> L[Envia a fala ao provedor escolhido]
+    L --> M[Recebe tradução]
+    M --> N[Overlay mostra tradução e, se reconhecido, o nome do falante]
+    N --> O{TTS está habilitado?}
+    O -- Sim --> P[Lê a tradução em voz alta]
+    O -- Não --> B
+    P --> B
+```
+
+### Exemplo A: uma fala completa
+
+Configuração ilustrativa: OCR reconhece inglês, destino é português brasileiro, Google é o provedor escolhido, a autorização ainda é desconhecida, e o jogador permite o envio no prompt.
+
+| Passo observado como se fosse um log ao vivo | Decisão de negócio/processo | O que acontece |
+| --- | --- | --- |
+| Captura #1 → OCR: falante `Aria`; fala `The ancient gate opens` | Há texto candidato e a confiança permite avaliá-lo; uma leitura só ainda pode estar incompleta. | A fala fica pendente para comparação com a próxima captura. |
+| Captura #2 → OCR: falante `Aria`; fala `The ancient gate opens` | O texto útil se repete; o candidato é confirmado como diálogo estável. | O app prepara uma única tradução para essa fala. |
+| Consentimento → Google: `Unknown` | O serviço consulta a decisão específica do provedor e apresenta a escolha ao jogador. | Neste exemplo, o jogador permite. Sem permissão, a solicitação de tradução não ocorre. |
+| Envio ao Google → resposta: `O antigo portão se abre.` | O provedor traduz o texto reconhecido usando os idiomas escolhidos. | A fala original sai do dispositivo conforme a autorização concedida. |
+| Atualização do overlay → `Aria` + tradução | O pipeline associa o rótulo do falante quando ele foi reconhecido. | O overlay exibe `Aria`, uma quebra de linha e `O antigo portão se abre.`; com TTS ativo, a tradução é falada uma vez. |
+
+### Exemplo B: fala que cresce e depois muda para a próxima
+
+Este exemplo mostra uma fala que aparece em partes, seguida por outro diálogo. O fluxo agrupa leituras progressivas da mesma fala e evita traduzir a mesma fala repetida em vários quadros.
+
+| Quadro | OCR observado | Leitura do estado pelo app | Efeito visível esperado |
+| --- | --- | --- | --- |
+| #1 | `The guard welcomes every traveler to the old` | Nova candidata; ainda pode ser uma fala parcial. | Nenhuma tradução ainda. |
+| #2 | `The guard welcomes every traveler to the old city` | A candidata se estendeu; o texto cresceu sem indicar uma fala diferente. | Nenhuma tradução ainda; o app continua observando. |
+| #3 | `The guard welcomes every traveler to the old city` | A fala completa se repete e é confirmada. | Uma solicitação de tradução é iniciada para a fala completa. |
+| #4 | `The guard welcomes every traveler to the old harbor` | Texto distinto; a fala anterior continua sendo a confirmada e o novo texto começa outra candidata. | O app não mistura `city` e `harbor`; começa a avaliar a próxima fala. |
+| #5 | `The guard welcomes every traveler to the old harbor` | A nova candidata se repete e confirma a segunda fala. | Uma segunda tradução é iniciada. |
+
+No teste correspondente, as entradas do tradutor ficam nesta ordem e uma vez cada: `The guard welcomes every traveler to the old city`, depois `The guard welcomes every traveler to the old harbor`. O TTS também recebe duas falas. A tradução simulada pelo teste usa o prefixo `Translated:`; num jogo real, o texto depende do provedor escolhido.
+
+### Quando o processo não publica uma fala
+
+- **OCR sem texto válido:** a captura seguinte é analisada; não há chamada de tradução.
+- **Candidato ainda incompleto:** o app acompanha continuações e leituras equivalentes. Se a fala parar de aparecer, o candidato pendente pode ser confirmado quando atingir o limite de espera de 10 segundos; a aplicação tenta então processá-lo.
+- **Texto já tratado ou duplicado:** o cache e a comparação com a fala confirmada evitam novas traduções repetidas.
+- **Consentimento desconhecido, negado ou cancelado:** o serviço não chama o provedor. A recusa fica registrada como `Denied` até o usuário alterá-la nas configurações; cancelar o prompt não grava uma decisão e uma tentativa futura pode perguntar novamente.
+- **Falha de captura, OCR ou provedor:** o processamento comunica uma mensagem de erro pelo mediator/log conforme o tipo de falha; isso não equivale a uma tradução bem-sucedida no overlay.
+- **TTS desligado:** a tradução ainda pode ser exibida; somente a leitura em voz alta é omitida.
+
+As decisões de estabilidade, validade, cache, consentimento e publicação refletem o código atual e os testes de integração. O diagrama é uma explicação de domínio/processo: não representa threads, temporizadores por quadro ou detalhes internos de implementação além do limite de espera relevante para entender quando uma fala pendente pode avançar.
+
 ## Fronteiras e contratos
 
 | Fronteira | Contrato atual | Observação para testes/manutenção |
