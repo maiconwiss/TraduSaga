@@ -161,11 +161,13 @@ namespace TraduSaga.Processing
             IOCREngine[] otherOcr = null;
             Task<TextDetectionResult>[] detectedResults = null;
             var activeTranslationTasks = new List<Task>();
+            Task previousTranslationTask = Task.CompletedTask;
             Mat cachedImg = null;
             Guid iterationId;
             IterationType lastIterationType = IterationType.None;
             bool sequentialText = false;
             var progressiveCandidate = new ProgressiveTextCandidate<TextDetectionResult>();
+            var lineConsensus = new OcrLineTemporalConsensus();
             var processingStopwatch = Stopwatch.StartNew();
             TextDetectionResult readyCandidate = null;
             Guid readyCandidateIterationId = Guid.Empty;
@@ -173,6 +175,17 @@ namespace TraduSaga.Processing
             int clearTextDelayMs = _textProcessingConfiguration.AutoClearTexts
                 ? (int)_textProcessingConfiguration.AutoClearTextsDelayMs * -1
                 : int.MaxValue * -1;
+
+            void ScheduleTranslation(string text, Guid id, string speakerText)
+            {
+                var previousTask = previousTranslationTask;
+                var publicationCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var translationTask = TranslateTextAsync(text, id, speakerText, cancellationToken, previousTask);
+                previousTranslationTask = publicationCompleted.Task;
+                _ = translationTask.ContinueWith(_ => publicationCompleted.TrySetResult(),
+                    CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                activeTranslationTasks.Add(translationTask);
+            }
 
             TextDetectionResult GetSecondaryCheckText(byte[] screen)
             {
@@ -255,7 +268,11 @@ namespace TraduSaga.Processing
                             continue;
                         }
 
-                        if (Interlocked.Read(ref _lastTranslatedTextTicks) < DateTime.UtcNow.AddMilliseconds(clearTextDelayMs).Ticks
+                        var clearDelayElapsed = Interlocked.Read(ref _lastTranslatedTextTicks)
+                            < DateTime.UtcNow.AddMilliseconds(clearTextDelayMs).Ticks;
+                        if (TranslationOutputPipeline.ShouldClearTexts(clearDelayElapsed,
+                                progressiveCandidate.HasPending || lineConsensus.HasCurrentText,
+                                readyCandidate != null, activeTranslationTasks.Count > 0)
                             && !cancellationToken.IsCancellationRequested)
                         {
                             _chatTextMediator.ClearTexts();
@@ -272,8 +289,8 @@ namespace TraduSaga.Processing
 
                         if (readyCandidate != null && activeTranslationTasks.Count < MAX_TRANSLATE_TASK_POOL)
                         {
-                            activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId,
-                                readyCandidate.SpeakerText, cancellationToken));
+                            ScheduleTranslation(readyCandidate.Text, readyCandidateIterationId,
+                                readyCandidate.SpeakerText);
                             readyCandidate = null;
                             readyCandidateIterationId = Guid.Empty;
                         }
@@ -284,7 +301,9 @@ namespace TraduSaga.Processing
                         }
 
                         byte[] screenshot = _capturer.CaptureScreen();
-                        var primaryDetected = _textProvider.GetText(primaryOcr, screenshot, _captureConfiguration.CaptureArea, _captureConfiguration.SpeakerArea);
+                        var primaryDetected = _textProvider.GetText(primaryOcr, screenshot,
+                            _captureConfiguration.CaptureArea, _captureConfiguration.SpeakerArea,
+                            lineConsensus.Observe);
                         lastIterationType = IterationType.Short;
                         if (primaryDetected.ValidityScore == 0)
                         {
@@ -311,8 +330,8 @@ namespace TraduSaga.Processing
                         {
                             if (candidateUpdate.Result != null)
                             {
-                                activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId,
-                                    candidateUpdate.Result.SpeakerText, cancellationToken));
+                                ScheduleTranslation(candidateUpdate.Result.Text, pendingIterationId,
+                                    candidateUpdate.Result.SpeakerText);
                             }
 
                             if (progressiveCandidate.HasPending)
@@ -363,7 +382,9 @@ namespace TraduSaga.Processing
 
                         for (var i = 0; i < otherOcr.Length; i++)
                         {
-                            detectedResults[i] = _textProvider.GetTextAsync(otherOcr[i], screenshot, _captureConfiguration.CaptureArea, _captureConfiguration.SpeakerArea);
+                            detectedResults[i] = _textProvider.GetTextAsync(otherOcr[i], screenshot,
+                                _captureConfiguration.CaptureArea, _captureConfiguration.SpeakerArea,
+                                lines => TextDetectionProvider.FilterStableLines(lines, primaryDetected.TextLines));
                         }
 
                         detectedResults[^1] = Task.FromResult(primaryDetected);
@@ -371,6 +392,12 @@ namespace TraduSaga.Processing
                         Task.WaitAll(detectedResults);
 
                         TextDetectionResult bestDetected = GetBestDetectionResult(detectedResults, 3);
+                        if (!ReferenceEquals(bestDetected, primaryDetected))
+                        {
+                            bestDetected = _textProvider.RetainStableLines(bestDetected, primaryDetected.TextLines)
+                                ?? primaryDetected;
+                        }
+
                         if (bestDetected.ValidityScore <= MIN_SCORE_THRESHOLD)
                         {
                             if (newCandidateStarted)
@@ -499,7 +526,7 @@ namespace TraduSaga.Processing
         }
 
         private async Task TranslateTextAsync(string text, Guid iterationId, string speakerText = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, Task previousTranslationTask = null)
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -520,30 +547,33 @@ namespace TraduSaga.Processing
 
             var (translation, displayedTranslation) = await TranslationOutputPipeline.TranslateAsync(
                 text, speakerText, dialogue => translatorContext.Translator.TranslateTextAsync(dialogue)).ConfigureAwait(false);
-            if (!cancellationToken.IsCancellationRequested
-                && TranslationOutputPipeline.IsUsableTranslation(translation)
-                && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
+            await TranslationOutputPipeline.PublishInOrderAsync(previousTranslationTask, () =>
             {
-                Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
-                TranslationOutputPipeline.Publish(translation, displayedTranslation,
-                    displayed => _chatTextMediator.SendText(displayed, true),
-                    speech =>
-                    {
-                        lock (_ttsLock)
+                if (!cancellationToken.IsCancellationRequested
+                    && TranslationOutputPipeline.IsUsableTranslation(translation)
+                    && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
+                {
+                    Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
+                    TranslationOutputPipeline.Publish(translation, displayedTranslation,
+                        displayed => _chatTextMediator.SendText(displayed, true),
+                        speech =>
                         {
-                            _ttsEngine.SpeechText(speech);
-                        }
-                    });
+                            lock (_ttsLock)
+                            {
+                                _ttsEngine.SpeechText(speech);
+                            }
+                        });
 
-                try
-                {
-                    _chatTextMediator.SendText(text, translation);
+                    try
+                    {
+                        _chatTextMediator.SendText(text, translation);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to raise translated-with-original event");
+                    }
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to raise translated-with-original event");
-                }
-            }
+            }).ConfigureAwait(false);
         }
 
         private int GetIterationDelayMs(IterationType lastIterationType, bool withSequentialText)

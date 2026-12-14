@@ -35,6 +35,7 @@ namespace TraduSaga.Processing.TextProcessing
         private readonly string _predictionModelsPath = Path.Combine(Global.ModelsPath, "Prediction");
         private readonly ILogger _logger;
         private readonly ManualResetEvent _sync = new ManualResetEvent(false);
+        private readonly object _predictorLock = new object();
 
         public TextValidityPredictor(IPredictor<InputTextPrediction, OutputTextPrediction> validityPredictor, LanguageService languageService, 
             ILogger<TextValidityPredictor> logger)
@@ -70,7 +71,10 @@ namespace TraduSaga.Processing.TextProcessing
                 curAttempt++;
                 try
                 {
-                    return _validityPredictor.PredictResult(new InputTextPrediction() { Text = validatedText }).Validity;
+                    lock (_predictorLock)
+                    {
+                        return _validityPredictor.PredictResult(new InputTextPrediction() { Text = validatedText }).Validity;
+                    }
                 }
                 catch (Exception)
                 {
@@ -91,7 +95,10 @@ namespace TraduSaga.Processing.TextProcessing
 
             try
             {
-                _validityPredictor.LoadModel(modelPath);
+                lock (_predictorLock)
+                {
+                    _validityPredictor.LoadModel(modelPath);
+                }
             }
             catch (Exception ex)
             {
@@ -113,7 +120,10 @@ namespace TraduSaga.Processing.TextProcessing
 
         public void Dispose()
         {
-            _validityPredictor?.Dispose();
+            lock (_predictorLock)
+            {
+                _validityPredictor?.Dispose();
+            }
         }
     }
 }

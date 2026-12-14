@@ -38,23 +38,27 @@ namespace TraduSaga.Processing.TextProcessing
             this._configuration = configuration;
         }
 
-        public virtual TextDetectionResult GetText(IOCREngine ocrEngine, byte[] img, RectangleF captureArea = default, RectangleF speakerArea = default)
+        public virtual TextDetectionResult GetText(IOCREngine ocrEngine, byte[] img, RectangleF captureArea = default,
+            RectangleF speakerArea = default, Func<string[], string[]> lineFilter = null)
         {
             try
             {
                 var ocrLines = ocrEngine.GetTextLines(img);
                 var (detectedLines, speakerText) = SpeakerAreaTextFilter.Split(
                     ocrLines, captureArea, speakerArea, _languageDescriptor.UseSpaceRemover);
-                var resultText = PreProcessTextLines(detectedLines);
-                var scorePrediction = _textValidityPredictor.Predict(detectedLines, out var validatedText);
-
-                return new TextDetectionResult(ocrEngine, _languageDescriptor)
+                detectedLines = lineFilter?.Invoke(detectedLines) ?? detectedLines;
+                if (detectedLines.Length == 0)
                 {
-                    ValidityScore = scorePrediction,
-                    Text = _configuration.KeepFormatting ? string.Join(Environment.NewLine, detectedLines) :  resultText,
-                    ValidatedText = validatedText,
-                    SpeakerText = speakerText
-                };
+                    return new TextDetectionResult(ocrEngine, _languageDescriptor)
+                    {
+                        TextLines = Array.Empty<string>(),
+                        Text = string.Empty,
+                        ValidatedText = string.Empty,
+                        SpeakerText = speakerText
+                    };
+                }
+
+                return CreateResult(ocrEngine, detectedLines, speakerText);
             }
             catch (Exception ex)
             {
@@ -62,9 +66,44 @@ namespace TraduSaga.Processing.TextProcessing
             }
         }
 
-        public virtual Task<TextDetectionResult> GetTextAsync(IOCREngine ocrEngine, byte[] img, RectangleF captureArea = default, RectangleF speakerArea = default)
+        internal TextDetectionResult RetainStableLines(TextDetectionResult result, string[] stableLines)
         {
-            return Factory.StartNew(() => GetText(ocrEngine, img, captureArea, speakerArea));
+            var retainedLines = FilterStableLines(result.TextLines, stableLines);
+
+            return retainedLines.Length == 0
+                ? null
+                : CreateResult(result.SourceEngine, retainedLines, result.SpeakerText);
+        }
+
+        internal static string[] FilterStableLines(string[] lines, string[] stableLines)
+        {
+            var stableKeys = stableLines
+                .Select(OcrLineTemporalConsensus.NormalizeLine)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return lines
+                .Where(line => stableKeys.Contains(OcrLineTemporalConsensus.NormalizeLine(line)))
+                .ToArray();
+        }
+
+        private TextDetectionResult CreateResult(IOCREngine ocrEngine, string[] detectedLines, string speakerText)
+        {
+            var resultText = PreProcessTextLines(detectedLines);
+            var scorePrediction = _textValidityPredictor.Predict(detectedLines, out var validatedText);
+
+            return new TextDetectionResult(ocrEngine, _languageDescriptor)
+            {
+                TextLines = detectedLines,
+                ValidityScore = scorePrediction,
+                Text = _configuration.KeepFormatting ? string.Join(Environment.NewLine, detectedLines) : resultText,
+                ValidatedText = validatedText,
+                SpeakerText = speakerText
+            };
+        }
+
+        public virtual Task<TextDetectionResult> GetTextAsync(IOCREngine ocrEngine, byte[] img, RectangleF captureArea = default,
+            RectangleF speakerArea = default, Func<string[], string[]> lineFilter = null)
+        {
+            return Factory.StartNew(() => GetText(ocrEngine, img, captureArea, speakerArea, lineFilter));
         }
 
         private string PreProcessTextLines(IEnumerable<string> textLines)

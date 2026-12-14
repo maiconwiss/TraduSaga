@@ -8,6 +8,8 @@ namespace TraduSaga.Processing.TextProcessing
     {
         public string Text { get; set; }
 
+        public string[] TextLines { get; set; }
+
         public string ValidatedText { get; set; }
 
         public string SpeakerText { get; set; }

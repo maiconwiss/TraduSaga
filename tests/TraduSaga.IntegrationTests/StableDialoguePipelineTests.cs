@@ -54,6 +54,132 @@ public sealed partial class StableDialoguePipelineTests
     }
 
     [Fact]
+    public async Task LowValidityOcrResidueIsRemovedBeforeTranslationAndTts()
+    {
+        const string dialogue = "The dialogue remains clear";
+        var harness = CreatePipeline(
+            [
+                CreateDialogueRows("R#ya 0-S3nna ???", dialogue),
+                CreateDialogueLines(dialogue), CreateDialogueLines(dialogue)
+            ],
+            _ => 4.5f,
+            text => $"Translated: {text}");
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+
+            Assert.Equal(dialogue, Assert.Single(harness.Translator.Inputs));
+            Assert.Equal($"Aria{Environment.NewLine}Translated: {dialogue}",
+                Assert.Single(harness.Mediator.DisplayTexts));
+            Assert.Equal($"Translated: {dialogue}", Assert.Single(harness.Tts.SpokenTexts));
+            Assert.DoesNotContain(harness.Translator.Inputs, input => input.Contains("R#ya", StringComparison.Ordinal));
+            Assert.Contains(harness.Predictor.Inputs, input => input.Contains(dialogue, StringComparison.Ordinal));
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SecondaryOcrValidityPredictorReceivesOnlyPrimaryStableLines()
+    {
+        const string dialogue = "The dialogue remains clear";
+        var harness = CreatePipeline(
+            [CreateDialogueRows("R#ya 0-S3nna ???"), CreateDialogueLines(dialogue), CreateDialogueLines(dialogue)],
+            _ => 4.5f,
+            text => $"Translated: {text}",
+            secondaryFrames:
+            [
+                CreateDialogueRows("R#ya 0-S3nna ???", dialogue),
+                CreateDialogueRows("R#ya 0-S3nna ???", dialogue),
+                CreateDialogueRows("R#ya 0-S3nna ???", dialogue)
+            ]);
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+
+            Assert.Equal(dialogue, Assert.Single(harness.Translator.Inputs));
+            Assert.DoesNotContain(harness.Predictor.Inputs, input => input.Contains("R#ya", StringComparison.Ordinal));
+            Assert.Contains(harness.Predictor.Inputs, input => input.Contains(dialogue, StringComparison.Ordinal));
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task EmptyProviderResponseDoesNotReplaceTheLastPublishedDialogue()
+    {
+        var firstDialogue = "The guard welcomes every traveler to the old city";
+        var nextDialogue = "The guard welcomes every traveler to the old harbor";
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines("The guard welcomes every traveler to the old"),
+                CreateDialogueLines(firstDialogue), CreateDialogueLines(firstDialogue),
+                CreateDialogueLines("No, traveler"),
+                CreateDialogueLines(nextDialogue), CreateDialogueLines(nextDialogue)
+            ],
+            text => text.Contains("old harbor", StringComparison.Ordinal) ? 4.6f : 4.5f,
+            text => text.Contains("old harbor", StringComparison.Ordinal) ? string.Empty : $"Translated: {text}");
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await WaitForTranslatorInputCountAsync(harness.Translator, 2, TimeSpan.FromSeconds(8));
+            await Task.Delay(100);
+
+            Assert.Equal([firstDialogue, nextDialogue], harness.Translator.Inputs.ToArray());
+            Assert.DoesNotContain(harness.Translator.Inputs, input => input.Contains("No, traveler", StringComparison.Ordinal));
+            Assert.Equal($"Aria{Environment.NewLine}Translated: {firstDialogue}",
+                Assert.Single(harness.Mediator.DisplayTexts));
+            Assert.Equal($"Translated: {firstDialogue}", Assert.Single(harness.Tts.SpokenTexts));
+            Assert.Equal((firstDialogue, $"Translated: {firstDialogue}"),
+                Assert.Single(harness.Mediator.OriginalTranslations));
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DiscardedCachedCandidateIsNotTranslatedOrSpoken()
+    {
+        var discardedDialogue = "A stale line already translated";
+        var validDialogue = "The actual dialogue follows after";
+        var textCache = new TextResultCacheService();
+        textCache.IsCached(discardedDialogue, isSequentialText: false);
+        textCache.EndIteration();
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines(discardedDialogue),
+                CreateDialogueLines(validDialogue), CreateDialogueLines(validDialogue)
+            ],
+            text => 4.5f,
+            text => $"Translated: {text}",
+            textResultCacheService: textCache);
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+
+            Assert.Equal(validDialogue, Assert.Single(harness.Translator.Inputs));
+            Assert.Equal($"Translated: {validDialogue}", Assert.Single(harness.Tts.SpokenTexts));
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task ProgressiveReads_TranslateEachDistinctConfirmedDialogueOnce()
     {
         var firstDialogue = "The guard welcomes every traveler to the old city";
@@ -95,7 +221,7 @@ public sealed partial class StableDialoguePipelineTests
     [Fact]
     public async Task OcrLineBreakAndPunctuationVariations_StabilizeWithoutMixingNextDialogue()
     {
-        var firstDialogue = "The lantern keeper waits beside the ancient gate.";
+        var firstDialogue = "The lantern keeper waits beside the ancient gate";
         var nextDialogue = "A silver moon rises above the northern sea.";
         var harness = CreatePipeline(
             [
@@ -133,7 +259,9 @@ public sealed partial class StableDialoguePipelineTests
         Func<string, string>? translationSelector = null,
         ProviderConsentDecision consentDecision = ProviderConsentDecision.Allow,
         Func<string, Task<string>>? translationHandler = null,
-        bool ttsThrows = false)
+        bool ttsThrows = false,
+        TextResultCacheService? textResultCacheService = null,
+        OcrTextLine[][]? secondaryFrames = null)
     {
         var translationConfiguration = TranslationConfiguration.Default;
         translationConfiguration.TranslateToLang = Languages.PortugueseBrazil;
@@ -146,6 +274,7 @@ public sealed partial class StableDialoguePipelineTests
             (text => Task.FromResult((translationSelector ?? (_ => "O antigo portão se abre."))(text))));
         var tts = new RecordingTtsEngine(ttsThrows);
         var ocrEngine = new ScriptedOcrEngine(frames);
+        var secondaryOcrEngine = secondaryFrames == null ? null : new ScriptedOcrEngine(secondaryFrames, primaryPriority: 0);
         var predictor = new DeterministicPredictor(scoreSelector);
         var languageService = new LanguageService(new LanguageDescriptorFactory());
         var validityPredictor = new TextValidityPredictor(
@@ -160,7 +289,7 @@ public sealed partial class StableDialoguePipelineTests
             capturerFactory,
             new CaptureConfiguration(),
             mediator,
-            (_, _) => [ocrEngine],
+            (_, _) => secondaryOcrEngine == null ? [ocrEngine] : [ocrEngine, secondaryOcrEngine],
             configuration =>
             {
                 translatorContexts.Enqueue((configuration.Translator, configuration.TranslateFromLang,
@@ -172,13 +301,26 @@ public sealed partial class StableDialoguePipelineTests
             textProvider,
             translationConfiguration,
             OcrGeneralConfiguration.Default,
-            new TextResultCacheService(),
+            textResultCacheService ?? new TextResultCacheService(),
             TextProcessingConfiguration.Default,
             consent,
             NullLogger<TranslationProcessingService>.Instance);
 
         return new PipelineHarness(service, capturerFactory, mediator, translator, tts, prompt, consent,
             predictor, translationConfiguration, translatorContexts, ocrEngine);
+    }
+
+    private static async Task WaitForTranslatorInputCountAsync(
+        RecordingTranslator translator, int count, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (translator.Inputs.Count < count && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(25);
+        }
+
+        Assert.True(translator.Inputs.Count >= count,
+            $"Expected {count} translator inputs, received {translator.Inputs.Count}.");
     }
 
     private static OcrTextLine[] CreateDialogueLines(string dialogue = "The ancient gate opens")
@@ -275,13 +417,16 @@ public sealed partial class StableDialoguePipelineTests
         private readonly ConcurrentQueue<OcrTextLine[]> _frames;
         private OcrTextLine[] _lastFrame;
 
-        public ScriptedOcrEngine(OcrTextLine[][] frames)
+        private readonly byte _primaryPriority;
+
+        public ScriptedOcrEngine(OcrTextLine[][] frames, byte primaryPriority = 1)
         {
             _frames = new ConcurrentQueue<OcrTextLine[]>(frames);
             _lastFrame = frames[^1];
+            _primaryPriority = primaryPriority;
         }
 
-        public byte PrimaryPriority => 1;
+        public byte PrimaryPriority => _primaryPriority;
         public bool SecondaryPrimaryCheck => false;
         public int Confidence => 1;
         public Languages DetectionLanguage => Languages.English;
