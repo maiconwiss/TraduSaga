@@ -13,6 +13,14 @@ namespace TraduSaga.Processing.TextProcessing
         public string SpeakerText { get; set; }
         
         public float ValidityScore { get; set; }
+
+        public byte[] SourceImage { get; set; }
+
+        public OcrTextLine[] SourceLines { get; set; }
+
+        public System.Drawing.RectangleF CaptureArea { get; set; }
+
+        public System.Drawing.RectangleF SpeakerArea { get; set; }
         
         public IOCREngine SourceEngine { get; }
 

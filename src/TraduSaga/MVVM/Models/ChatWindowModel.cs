@@ -30,7 +30,9 @@ namespace TraduSaga.MVVM.Models
         private int _chatItemsCount;
         private readonly List<TextTypes> _chatItemTypes = new List<TextTypes>();
         private readonly List<string> _translationHistory = new List<string>(TRANSLATION_HISTORY_MAX_ITEMS);
+        private readonly List<long> _translationOrders = new List<long>(TRANSLATION_HISTORY_MAX_ITEMS);
         private int _selectedTranslationIndex = -1;
+        private long _nextTranslationOrder;
 
         private readonly IProcessingService _translationProcessingService;
 
@@ -64,21 +66,40 @@ namespace TraduSaga.MVVM.Models
 
         public void AddTranslation(string text)
         {
+            AddTranslation(text, ++_nextTranslationOrder);
+        }
+
+        public void AddTranslation(string text, long order)
+        {
             ClearInformationalChatItems();
+            _nextTranslationOrder = Math.Max(_nextTranslationOrder, order);
 
             var wasFollowingLatest = _selectedTranslationIndex < 0
                 || _selectedTranslationIndex == _translationHistory.Count - 1;
 
-            _translationHistory.Add(text);
-            _selectedTranslationIndex = wasFollowingLatest
-                ? _translationHistory.Count - 1
-                : _selectedTranslationIndex;
+            var insertionIndex = _translationOrders.FindIndex(existingOrder => existingOrder > order);
+            if (insertionIndex < 0)
+            {
+                insertionIndex = _translationHistory.Count;
+            }
+
+            _translationHistory.Insert(insertionIndex, text);
+            _translationOrders.Insert(insertionIndex, order);
+            if (wasFollowingLatest)
+            {
+                _selectedTranslationIndex = _translationHistory.Count - 1;
+            }
+            else if (insertionIndex <= _selectedTranslationIndex)
+            {
+                _selectedTranslationIndex++;
+            }
 
             var selectionWasRemoved = false;
             if (_translationHistory.Count > TRANSLATION_HISTORY_MAX_ITEMS)
             {
                 selectionWasRemoved = !wasFollowingLatest && _selectedTranslationIndex == 0;
                 _translationHistory.RemoveAt(0);
+                _translationOrders.RemoveAt(0);
                 if (selectionWasRemoved)
                 {
                     _selectedTranslationIndex = 0;
@@ -122,6 +143,8 @@ namespace TraduSaga.MVVM.Models
             }
 
             _translationHistory.Clear();
+            _translationOrders.Clear();
+            _nextTranslationOrder = 0;
             _selectedTranslationIndex = -1;
             TranslationSelectionChanged?.Invoke(this, EventArgs.Empty);
         }

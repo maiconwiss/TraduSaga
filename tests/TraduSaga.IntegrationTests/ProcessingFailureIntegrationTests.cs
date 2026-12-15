@@ -80,6 +80,50 @@ public sealed partial class StableDialoguePipelineTests
     }
 
     [Fact]
+    public async Task LateEarlierTranslation_IsPublishedAfterwardWithItsOriginalOrder()
+    {
+        const string earlierDialogue = "Twelve have mercy";
+        const string currentDialogue = "Twelve have mercy and your people";
+        var earlierTranslation = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines(earlierDialogue),
+                CreateDialogueLines(earlierDialogue),
+                CreateDialogueLines(currentDialogue),
+                CreateDialogueLines(currentDialogue),
+                CreateDialogueLines(currentDialogue)
+            ],
+            text => text.Contains("your people", StringComparison.Ordinal) ? 4.6f : 4.5f,
+            translationHandler: text => text == earlierDialogue
+                ? earlierTranslation.Task
+                : Task.FromResult("Doze tenham piedade... E o seu povo?"));
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Translator.FirstInputReceived.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            Assert.Equal($"Aria{Environment.NewLine}Doze tenham piedade... E o seu povo?",
+                Assert.Single(harness.Mediator.DisplayTexts));
+
+            earlierTranslation.TrySetResult("Doze tenham piedade");
+            await Task.Delay(500);
+
+            Assert.Equal([currentDialogue, earlierDialogue], harness.Mediator.OriginalTranslations.Select(item => item.Original).ToArray());
+            Assert.Equal(
+                [$"Aria{Environment.NewLine}Doze tenham piedade... E o seu povo?", $"Aria{Environment.NewLine}Doze tenham piedade"],
+                harness.Mediator.DisplayTexts.ToArray());
+            Assert.Equal([2L, 1L], harness.Mediator.DisplayOrders.ToArray());
+            Assert.Equal(["Doze tenham piedade... E o seu povo?"], harness.Tts.SpokenTexts.ToArray());
+        }
+        finally
+        {
+            earlierTranslation.TrySetCanceled();
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task TtsFailure_DoesNotPreventSuccessfulTranslationFromDisplaying()
     {
         var firstDialogue = "The guard welcomes every traveler to the old city";

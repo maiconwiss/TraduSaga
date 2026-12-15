@@ -53,7 +53,11 @@ namespace TraduSaga.Processing.TextProcessing
                     ValidityScore = scorePrediction,
                     Text = _configuration.KeepFormatting ? string.Join(Environment.NewLine, detectedLines) :  resultText,
                     ValidatedText = validatedText,
-                    SpeakerText = speakerText
+                    SpeakerText = speakerText,
+                    SourceImage = img,
+                    SourceLines = ocrLines,
+                    CaptureArea = captureArea,
+                    SpeakerArea = speakerArea
                 };
             }
             catch (Exception ex)
