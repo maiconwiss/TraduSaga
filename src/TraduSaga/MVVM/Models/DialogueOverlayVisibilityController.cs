@@ -8,12 +8,14 @@ namespace TraduSaga.MVVM.Models
 
         private bool _manualOverride;
         private bool _noDialogueConfirmed;
+        private bool _awaitingConfirmedDialogueAfterAbsence;
         private long _lastOrderAtAbsence;
         private long _latestConfirmedDialogueOrder;
 
         public void ObserveNoDialogue(bool autoHideEnabled, long latestTranslationOrder)
         {
             _noDialogueConfirmed = true;
+            _awaitingConfirmedDialogueAfterAbsence = true;
             _lastOrderAtAbsence = latestTranslationOrder;
             if (autoHideEnabled && !_manualOverride)
             {
@@ -29,6 +31,7 @@ namespace TraduSaga.MVVM.Models
         public void ConfirmDialogue(long translationOrder)
         {
             _noDialogueConfirmed = false;
+            _awaitingConfirmedDialogueAfterAbsence = false;
             _manualOverride = false;
             _latestConfirmedDialogueOrder = Math.Max(_latestConfirmedDialogueOrder, translationOrder);
         }
@@ -89,7 +92,8 @@ namespace TraduSaga.MVVM.Models
             }
 
             if (translationOrder.HasValue
-                && (translationOrder.Value <= _lastOrderAtAbsence
+                && (_awaitingConfirmedDialogueAfterAbsence
+                    || translationOrder.Value <= _lastOrderAtAbsence
                     || translationOrder.Value < _latestConfirmedDialogueOrder))
             {
                 return;

@@ -183,6 +183,10 @@ namespace TraduSaga.Processing
             {
                 if (dialogueAbsenceTracker.ObserveNoDialogue(processingStopwatch.Elapsed))
                 {
+                    progressiveCandidate.DiscardPending();
+                    pendingIterationId = Guid.Empty;
+                    readyCandidate = null;
+                    readyCandidateIterationId = Guid.Empty;
                     _chatTextMediator.NotifyNoDialogueConfirmed(GetLatestTranslationOrder());
                 }
             }

@@ -109,6 +109,23 @@ public sealed class DialogueAutoHideTests
     }
 
     [Fact]
+    public void TranslationFromUnconfirmedCandidateAfterAbsenceDoesNotReopenTheWindow()
+    {
+        var controller = new DialogueOverlayVisibilityController();
+        controller.ObserveNoDialogue(autoHideEnabled: true, latestTranslationOrder: 7);
+        controller.ObserveDialogue();
+
+        controller.TranslationPublished(autoHideEnabled: true, translationOrder: 8);
+
+        Assert.False(controller.IsVisible);
+
+        controller.ConfirmDialogue(translationOrder: 9);
+        controller.TranslationPublished(autoHideEnabled: true, translationOrder: 9);
+
+        Assert.True(controller.IsVisible);
+    }
+
+    [Fact]
     public void DetectionFailurePreservesTheCurrentOverlayVisibility()
     {
         var visible = new DialogueOverlayVisibilityController();

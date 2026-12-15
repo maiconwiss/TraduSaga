@@ -46,6 +46,73 @@ public sealed partial class StableDialoguePipelineTests
     }
 
     [Fact]
+    public async Task PartialCandidateIsDiscardedAfterConfirmedAbsenceAndNextDialogueStillTranslates()
+    {
+        const string partialDialogue = "The guard welcomes every traveler to the old";
+        const string nextDialogue = "The guard welcomes every traveler to the old city";
+        var harness = CreatePipeline(
+            [CreateDialogueLines(partialDialogue), Array.Empty<OcrTextLine>()],
+            translationSelector: text => $"Translated: {text}");
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.NoDialogueConfirmedTask.Task.WaitAsync(TimeSpan.FromSeconds(6));
+
+            // The candidate's 10-second stabilization deadline is measured from before absence confirmation.
+            await Task.Delay(TimeSpan.FromSeconds(9));
+
+            Assert.Empty(harness.Translator.Inputs);
+            Assert.Empty(harness.Mediator.DialogueConfirmationOrders);
+            Assert.Empty(harness.Mediator.OriginalTranslations);
+
+            harness.OcrEngine.EnqueueFrame(CreateDialogueLines(nextDialogue));
+            harness.OcrEngine.EnqueueFrame(CreateDialogueLines(nextDialogue));
+            await harness.Mediator.WaitForOriginalTranslationCountAsync(1, TimeSpan.FromSeconds(8));
+
+            Assert.Equal([nextDialogue], harness.Translator.Inputs.ToArray());
+            Assert.Equal([(nextDialogue, $"Translated: {nextDialogue}")],
+                harness.Mediator.OriginalTranslations.ToArray());
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ConfirmedDialogueTranslationStillPublishesAfterAbsenceIsDetected()
+    {
+        const string dialogue = "A valid line was confirmed before the screen went quiet";
+        var pendingTranslation = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var harness = CreatePipeline(
+            [CreateDialogueLines(dialogue), CreateDialogueLines(dialogue)],
+            translationHandler: _ => pendingTranslation.Task);
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Translator.FirstInputReceived.Task.WaitAsync(TimeSpan.FromSeconds(6));
+            harness.OcrEngine.EnqueueFrame(Array.Empty<OcrTextLine>());
+
+            var orderAtAbsence = await harness.Mediator.NoDialogueConfirmedTask.Task
+                .WaitAsync(TimeSpan.FromSeconds(6));
+            Assert.Equal(1, orderAtAbsence);
+
+            pendingTranslation.SetResult("A tradução válida");
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(6));
+
+            Assert.Equal([dialogue], harness.Translator.Inputs.ToArray());
+            Assert.Equal([(dialogue, "A tradução válida")], harness.Mediator.OriginalTranslations.ToArray());
+        }
+        finally
+        {
+            pendingTranslation.TrySetCanceled();
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DialogueAfterConfirmedAbsence_ResumesTranslationWithoutRestartingCapture()
     {
         const string dialogue = "The next chapter begins beneath the silver moon";
