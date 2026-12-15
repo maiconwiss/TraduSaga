@@ -16,6 +16,11 @@ namespace TraduSaga.Services
             TextRaised?.RaiseOnUIThread(this, new TranslatedEventArgs(text, successful ? TextTypes.Translation : TextTypes.Error));
         }
 
+        public void SendTranslation(string text, long order)
+        {
+            TextRaised?.RaiseOnUIThread(this, new TranslatedEventArgs(text, TextTypes.Translation) { Order = order });
+        }
+
         public void SendText(string text, TextTypes textType)
         {
             TextRaised?.RaiseOnUIThread(this, new TranslatedEventArgs(text, textType));

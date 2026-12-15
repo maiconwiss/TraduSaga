@@ -38,10 +38,12 @@ namespace TraduSaga.Processing
         private readonly TtsConfiguration _ttsConfiguration;
         private readonly TextDetectionProvider _textProvider;
         private readonly TextResultCacheService _textResultCacheService;
+        private readonly DialogueVisualResidualFilter _dialogueVisualResidualFilter = new();
         private readonly IProviderConsentService _providerConsentService;
         private readonly ILogger _logger;
         private readonly object _obj = new object();
         private readonly object _ttsLock = new object();
+        private readonly object _translationOrderLock = new object();
 
         private ITTSEngine _ttsEngine;
         private volatile IOCREngine[] _engines;
@@ -56,6 +58,8 @@ namespace TraduSaga.Processing
         private IScreenCapturer _onceTimeCapturer;
 
         private long _lastTranslatedTextTicks;
+        private long _translationOrder;
+        private long _latestConfirmedTranslationOrder;
 
         internal Task ProcessingTask => _processingTask;
 
@@ -272,8 +276,13 @@ namespace TraduSaga.Processing
 
                         if (readyCandidate != null && activeTranslationTasks.Count < MAX_TRANSLATE_TASK_POOL)
                         {
-                            activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId,
-                                readyCandidate.SpeakerText, cancellationToken));
+                            if (!_dialogueVisualResidualFilter.IsSameVisibleDialogueResidual(readyCandidate))
+                            {
+                                var translationOrder = NextTranslationOrder();
+                                activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId,
+                                    readyCandidate.SpeakerText, cancellationToken, translationOrder, readyCandidate));
+                            }
+
                             readyCandidate = null;
                             readyCandidateIterationId = Guid.Empty;
                         }
@@ -311,8 +320,12 @@ namespace TraduSaga.Processing
                         {
                             if (candidateUpdate.Result != null)
                             {
-                                activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId,
-                                    candidateUpdate.Result.SpeakerText, cancellationToken));
+                                if (!_dialogueVisualResidualFilter.IsSameVisibleDialogueResidual(candidateUpdate.Result))
+                                {
+                                    var translationOrder = NextTranslationOrder();
+                                    activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId,
+                                        candidateUpdate.Result.SpeakerText, cancellationToken, translationOrder, candidateUpdate.Result));
+                                }
                             }
 
                             if (progressiveCandidate.HasPending)
@@ -476,7 +489,8 @@ namespace TraduSaga.Processing
                     // TODO: sometimes one of task (win tts) is not complete long time and translation is not working
                     Task.WaitAll(taskResults);
                     TextDetectionResult bestDetected = GetBestDetectionResult(taskResults, 3);
-                    translationTask = TranslateTextAsync(bestDetected.Text, Guid.NewGuid(), bestDetected.SpeakerText);
+                    translationTask = TranslateTextAsync(bestDetected.Text, Guid.NewGuid(), bestDetected.SpeakerText,
+                        translationOrder: NextTranslationOrder(), sourceResult: bestDetected);
                 }
 
                 translationTask.Wait(TRANSLATION_TIMEOUT_MS);
@@ -498,8 +512,18 @@ namespace TraduSaga.Processing
             }
         }
 
+        private long NextTranslationOrder()
+        {
+            lock (_translationOrderLock)
+            {
+                _latestConfirmedTranslationOrder = ++_translationOrder;
+                return _latestConfirmedTranslationOrder;
+            }
+        }
+
         private async Task TranslateTextAsync(string text, Guid iterationId, string speakerText = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, long translationOrder = 0,
+            TextDetectionResult sourceResult = null)
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -524,14 +548,21 @@ namespace TraduSaga.Processing
                 && TranslationOutputPipeline.IsUsableTranslation(translation)
                 && !_textResultCacheService.IsTranslatedCached(translation, iterationId))
             {
+                _dialogueVisualResidualFilter.RecordPublished(sourceResult, translation, translationOrder);
                 Interlocked.Exchange(ref _lastTranslatedTextTicks, DateTime.UtcNow.Ticks);
                 TranslationOutputPipeline.Publish(translation, displayedTranslation,
-                    displayed => _chatTextMediator.SendText(displayed, true),
+                    displayed => _chatTextMediator.SendTranslation(displayed, translationOrder),
                     speech =>
                     {
-                        lock (_ttsLock)
+                        lock (_translationOrderLock)
                         {
-                            _ttsEngine.SpeechText(speech);
+                            if (translationOrder == _latestConfirmedTranslationOrder)
+                            {
+                                lock (_ttsLock)
+                                {
+                                    _ttsEngine.SpeechText(speech);
+                                }
+                            }
                         }
                     });
 

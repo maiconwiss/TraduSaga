@@ -78,7 +78,14 @@ namespace TraduSaga.MVVM.ViewModels
         {
             if (e.TextType == TextTypes.Translation)
             {
-                Model.AddTranslation(e.Text);
+                if (e.Order.HasValue)
+                {
+                    Model.AddTranslation(e.Text, e.Order.Value);
+                }
+                else
+                {
+                    Model.AddTranslation(e.Text);
+                }
                 return;
             }
 

@@ -29,6 +29,19 @@ public class ChatWindowModelTranslationHistoryTests
     }
 
     [Fact]
+    public void AddTranslation_InsertsLateResultChronologicallyWithoutReplacingNewestSelection()
+    {
+        var model = CreateModel();
+
+        model.AddTranslation("Current speech", 2);
+        model.AddTranslation("Late earlier speech", 1);
+
+        Assert.Equal("Current speech", model.CurrentTranslationText);
+        Assert.True(model.NavigateTranslationHistory(-1));
+        Assert.Equal("Late earlier speech", model.CurrentTranslationText);
+    }
+
+    [Fact]
     public void AddTranslation_PreservesSpeakerFormattingForEachHistoryEntry()
     {
         var model = CreateModel();

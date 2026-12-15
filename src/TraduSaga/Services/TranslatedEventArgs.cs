@@ -7,6 +7,7 @@ namespace TraduSaga.Services
     {
         public string Text { get; set; }
         public TextTypes TextType { get; set; }
+        public long? Order { get; set; }
 
         public TranslatedEventArgs(string text, TextTypes textType)
         {

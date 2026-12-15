@@ -40,6 +40,23 @@ namespace TraduSaga.Processing.TextProcessing
             return (dialogue.ToArray(), string.Join(removeSpaces ? string.Empty : " ", speaker));
         }
 
+        public static RectangleF GetDialogueBounds(OcrTextLine[] lines, RectangleF captureArea, RectangleF speakerArea)
+        {
+            var bounds = RectangleF.Empty;
+            foreach (var word in lines.SelectMany(line => line.Words))
+            {
+                var wordCenter = new PointF(
+                    captureArea.X + word.Bounds.X + word.Bounds.Width / 2,
+                    captureArea.Y + word.Bounds.Y + word.Bounds.Height / 2);
+                if (speakerArea.IsEmpty || !speakerArea.Contains(wordCenter))
+                {
+                    bounds = RectangleF.Union(bounds, word.Bounds);
+                }
+            }
+
+            return bounds;
+        }
+
         private static string JoinWords(IReadOnlyList<string> words, bool removeSpaces)
         {
             var result = new StringBuilder();

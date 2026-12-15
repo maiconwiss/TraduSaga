@@ -6,6 +6,8 @@ namespace TraduSaga.Processing.Interfaces
     {
         void SendText(string text, bool successful);
 
+        void SendTranslation(string text, long order);
+
         void SendText(string text, TextTypes textType);
 
         void ClearTexts();

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using Microsoft.Extensions.Logging.Abstractions;
 using TraduSaga.Infrastructure.Language;
 using TraduSaga.Infrastructure.MachineLearning;
@@ -127,20 +129,155 @@ public sealed partial class StableDialoguePipelineTests
         }
     }
 
+    [Fact]
+    public async Task ValidShortDialogueAfterRecentTranslation_RemainsEligible()
+    {
+        const string currentDialogue = "Twelve have mercy and your people";
+        const string shortDialogue = "Help!";
+        const string speaker = "Iphinaud";
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines(currentDialogue, speaker),
+                CreateDialogueLines(currentDialogue, speaker),
+                CreateDialogueLines(shortDialogue, speaker),
+                CreateDialogueLines(shortDialogue, speaker),
+                CreateDialogueLines(shortDialogue, speaker)
+            ],
+            _ => 4.5f,
+            text => text.StartsWith("Twelve have mercy", StringComparison.Ordinal)
+                ? "Doze tenham piedade... E o seu povo?"
+                : "Socorro!");
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.WaitForOriginalTranslationCountAsync(2, TimeSpan.FromSeconds(8));
+
+            Assert.Equal([currentDialogue, shortDialogue], harness.Translator.Inputs.ToArray());
+            Assert.Equal(2, harness.Mediator.DisplayTexts.Count);
+            Assert.Equal(2, harness.Mediator.OriginalTranslations.Count);
+            Assert.Equal(2, harness.Tts.SpokenTexts.Count);
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ResidualPrefixOnUnchangedDialogueImage_IsNotTranslatedAgain()
+    {
+        const string fullDialogue = "Twelve have mercy and your people";
+        const string residual = "Doze";
+        const string speaker = "Iphinaud";
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines(fullDialogue, speaker),
+                CreateDialogueLines(fullDialogue, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker)
+            ],
+            _ => 4.5f,
+            text => text == fullDialogue ? "Doze tenham piedade... E o seu povo?" : "Doze",
+            captureFrame: CreateDialogueCaptureFrame(fullDialogue));
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.OriginalTranslationPublished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            var deadline = DateTime.UtcNow.AddSeconds(8);
+            while (harness.Predictor.Inputs.Count(text => text.StartsWith(residual, StringComparison.Ordinal)) < 3
+                && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(25);
+            }
+
+            Assert.True(harness.Predictor.Inputs.Count(text => text.StartsWith(residual, StringComparison.Ordinal)) >= 3);
+            Assert.Equal([fullDialogue], harness.Translator.Inputs.ToArray());
+            Assert.Equal([$"{speaker}{Environment.NewLine}Doze tenham piedade... E o seu povo?"], harness.Mediator.DisplayTexts.ToArray());
+            Assert.Equal(["Doze tenham piedade... E o seu povo?"], harness.Tts.SpokenTexts.ToArray());
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SimilarPrefixOnChangedDialogueImage_RemainsEligibleForTranslation()
+    {
+        const string fullDialogue = "Twelve have mercy and your people";
+        const string residual = "Doze";
+        const string speaker = "Iphinaud";
+        var harness = CreatePipeline(
+            [
+                CreateDialogueLines(fullDialogue, speaker),
+                CreateDialogueLines(fullDialogue, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker),
+                CreateDialogueLines(residual, speaker)
+            ],
+            _ => 4.5f,
+            text => text == fullDialogue ? "Doze tenham piedade... E o seu povo?" : "Doze",
+            captureFrames:
+            [
+                CreateDialogueCaptureFrame(fullDialogue),
+                CreateDialogueCaptureFrame(fullDialogue),
+                CreateDialogueCaptureFrame("A completely different line appears"),
+                CreateDialogueCaptureFrame("A completely different line appears"),
+                CreateDialogueCaptureFrame("A completely different line appears"),
+                CreateDialogueCaptureFrame("A completely different line appears")
+            ]);
+
+        try
+        {
+            harness.Service.StartProcessing();
+            await harness.Mediator.WaitForOriginalTranslationCountAsync(2, TimeSpan.FromSeconds(8));
+
+            Assert.Equal([fullDialogue, residual], harness.Translator.Inputs.ToArray());
+            Assert.Equal(2, harness.Mediator.DisplayTexts.Count);
+            Assert.Equal(2, harness.Tts.SpokenTexts.Count);
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    private static byte[] CreateDialogueCaptureFrame(string text)
+    {
+        using var bitmap = new Bitmap(800, 100, PixelFormat.Format24bppRgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        using (var font = new Font(FontFamily.GenericSansSerif, 10))
+        {
+            graphics.Clear(Color.FromArgb(90, 90, 90));
+            graphics.DrawString(text, font, Brushes.White, 5, 45);
+        }
+
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, ImageFormat.Png);
+        return stream.ToArray();
+    }
+
     private static PipelineHarness CreatePipeline(
         OcrTextLine[][] frames,
         Func<string, float>? scoreSelector = null,
         Func<string, string>? translationSelector = null,
         ProviderConsentDecision consentDecision = ProviderConsentDecision.Allow,
         Func<string, Task<string>>? translationHandler = null,
-        bool ttsThrows = false)
+        bool ttsThrows = false,
+        byte[]? captureFrame = null,
+        IReadOnlyList<byte[]>? captureFrames = null)
     {
         var translationConfiguration = TranslationConfiguration.Default;
         translationConfiguration.TranslateToLang = Languages.PortugueseBrazil;
         var translatorContexts = new ConcurrentQueue<(Translators Provider, Languages Source, Languages Target)>();
         var prompt = new AllowConsentPrompt(consentDecision);
         var consent = new ProviderConsentService(translationConfiguration, prompt);
-        var capturerFactory = new ScriptedCapturerFactory();
+        var capturerFactory = new ScriptedCapturerFactory(captureFrame, captureFrames);
         var mediator = new RecordingMediator();
         var translator = new RecordingTranslator(translationHandler ??
             (text => Task.FromResult((translationSelector ?? (_ => "O antigo portão se abre."))(text))));
@@ -181,14 +318,17 @@ public sealed partial class StableDialoguePipelineTests
             predictor, translationConfiguration, translatorContexts, ocrEngine);
     }
 
-    private static OcrTextLine[] CreateDialogueLines(string dialogue = "The ancient gate opens")
-        => CreateDialogueRows(dialogue);
+    private static OcrTextLine[] CreateDialogueLines(string dialogue = "The ancient gate opens", string speaker = "Aria")
+        => CreateDialogueRowsWithSpeaker(speaker, dialogue);
 
     private static OcrTextLine[] CreateDialogueRows(params string[] dialogueRows)
+        => CreateDialogueRowsWithSpeaker("Aria", dialogueRows);
+
+    private static OcrTextLine[] CreateDialogueRowsWithSpeaker(string speaker, params string[] dialogueRows)
     {
         var lines = new List<OcrTextLine>
         {
-            new("Aria", [new OcrTextWord("Aria", new RectangleF(5, 4, 35, 10))])
+            new(speaker, [new OcrTextWord(speaker, new RectangleF(5, 4, 35, 10))])
         };
         for (var rowIndex = 0; rowIndex < dialogueRows.Length; rowIndex++)
         {
@@ -301,11 +441,20 @@ public sealed partial class StableDialoguePipelineTests
 
     private sealed class ScriptedCapturerFactory : ICapturerFactory
     {
+        private readonly byte[]? _captureFrame;
+        private readonly IReadOnlyList<byte[]>? _captureFrames;
+
+        public ScriptedCapturerFactory(byte[]? captureFrame, IReadOnlyList<byte[]>? captureFrames)
+        {
+            _captureFrame = captureFrame;
+            _captureFrames = captureFrames;
+        }
+
         public ConcurrentQueue<ScriptedScreenCapturer> Created { get; } = new();
 
         public IScreenCapturer CreateCapturer(bool reliabilityPrioritize)
         {
-            var capturer = new ScriptedScreenCapturer();
+            var capturer = new ScriptedScreenCapturer(_captureFrame, _captureFrames);
             Created.Enqueue(capturer);
             return capturer;
         }
@@ -313,6 +462,16 @@ public sealed partial class StableDialoguePipelineTests
 
     private sealed class ScriptedScreenCapturer : IScreenCapturer
     {
+        private readonly byte[]? _captureFrame;
+        private readonly IReadOnlyList<byte[]>? _captureFrames;
+        private int _captureCount;
+
+        public ScriptedScreenCapturer(byte[]? captureFrame, IReadOnlyList<byte[]>? captureFrames)
+        {
+            _captureFrame = captureFrame;
+            _captureFrames = captureFrames;
+        }
+
         public ConcurrentQueue<byte[]> Frames { get; } = new();
         public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int CaptureAttempts { get; set; }
@@ -321,7 +480,10 @@ public sealed partial class StableDialoguePipelineTests
 
         public byte[] CaptureScreen()
         {
-            byte[] frame = [];
+            var captureIndex = Interlocked.Increment(ref _captureCount) - 1;
+            byte[] frame = _captureFrames is { Count: > 0 }
+                ? _captureFrames[Math.Min(captureIndex, _captureFrames.Count - 1)]
+                : _captureFrame ?? [];
             Frames.Enqueue(frame);
             return frame;
         }
@@ -333,8 +495,8 @@ public sealed partial class StableDialoguePipelineTests
 
     private sealed class CaptureConfiguration : ISpeakerAreaConfiguration
     {
-        public RectangleF CaptureArea => new(0, 0, 200, 100);
-        public RectangleF SpeakerArea => new(0, 0, 200, 20);
+        public RectangleF CaptureArea => new(0, 0, 800, 100);
+        public RectangleF SpeakerArea => new(0, 0, 800, 20);
     }
 
     private sealed class RecordingTranslator(Func<string, Task<string>> translate) : ITranslator
@@ -367,6 +529,7 @@ public sealed partial class StableDialoguePipelineTests
     {
         public ConcurrentQueue<string> Messages { get; } = new();
         public ConcurrentQueue<string> DisplayTexts { get; } = new();
+        public ConcurrentQueue<long> DisplayOrders { get; } = new();
         public ConcurrentQueue<(string Original, string Translation)> OriginalTranslations { get; } = new();
         public TaskCompletionSource OriginalTranslationPublished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -377,6 +540,12 @@ public sealed partial class StableDialoguePipelineTests
             {
                 DisplayTexts.Enqueue(text);
             }
+        }
+
+        public void SendTranslation(string text, long order)
+        {
+            DisplayTexts.Enqueue(text);
+            DisplayOrders.Enqueue(order);
         }
 
         public void SendText(string text, TraduSaga.Infrastructure.TextTypes textType) => Messages.Enqueue($"{textType}: {text}");

@@ -13,9 +13,9 @@ using System.Windows;
                                               //(used if a resource is not found in the page,
                                               // app, or any theme specific resource dictionaries)
 )]
-[assembly: AssemblyFileVersion("1.2.7")]
-[assembly: AssemblyInformationalVersion("1.2.7")]
-[assembly: AssemblyVersion("1.2.7")]
+[assembly: AssemblyFileVersion("1.2.8")]
+[assembly: AssemblyInformationalVersion("1.2.8")]
+[assembly: AssemblyVersion("1.2.8")]
 
 [assembly: AssemblyCompany("Maicon Wissmann")]
 [assembly: AssemblyProduct("TraduSaga")]
