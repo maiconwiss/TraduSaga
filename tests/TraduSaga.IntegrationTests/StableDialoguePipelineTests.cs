@@ -22,6 +22,59 @@ namespace TraduSaga.IntegrationTests;
 public sealed partial class StableDialoguePipelineTests
 {
     [Fact]
+    public async Task ContinuousNoDialogue_ConfirmsAbsenceAfterTwoSecondsAndKeepsCaptureRunning()
+    {
+        var harness = CreatePipeline([Array.Empty<OcrTextLine>()]);
+
+        try
+        {
+            harness.Service.StartProcessing();
+            var latestTranslationOrder = await harness.Mediator.NoDialogueConfirmedTask.Task
+                .WaitAsync(TimeSpan.FromSeconds(6));
+            await Task.Delay(250);
+
+            Assert.Equal(0, latestTranslationOrder);
+            Assert.Single(harness.Mediator.NoDialogueConfirmedOrders);
+            Assert.Empty(harness.Mediator.OriginalTranslations);
+            Assert.True(harness.Service.IsStarted);
+            Assert.True(harness.CapturerFactory.Created.SelectMany(capture => capture.Frames).Any());
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DialogueAfterConfirmedAbsence_ResumesTranslationWithoutRestartingCapture()
+    {
+        const string dialogue = "The next chapter begins beneath the silver moon";
+        var harness = CreatePipeline(
+            [Array.Empty<OcrTextLine>()],
+            translationSelector: text => $"Translated: {text}");
+
+        try
+        {
+            harness.Service.StartProcessing();
+            var lastOrderAtAbsence = await harness.Mediator.NoDialogueConfirmedTask.Task
+                .WaitAsync(TimeSpan.FromSeconds(6));
+
+            harness.OcrEngine.EnqueueFrame(CreateDialogueLines(dialogue));
+            await harness.Mediator.WaitForDisplayCountAsync(1, TimeSpan.FromSeconds(8));
+
+            Assert.Equal(0, lastOrderAtAbsence);
+            Assert.Equal([1L], harness.Mediator.DialogueConfirmationOrders.ToArray());
+            Assert.Equal([1L], harness.Mediator.DisplayOrders.ToArray());
+            Assert.Single(harness.Mediator.OriginalTranslations);
+            Assert.True(harness.Service.IsStarted);
+        }
+        finally
+        {
+            await harness.StopAndDisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task StableRecognizedDialogue_UsesProductionDetectionAndPublishesTranslationOnce()
     {
         var harness = CreatePipeline([CreateDialogueLines()]);
@@ -527,11 +580,36 @@ public sealed partial class StableDialoguePipelineTests
 
     private sealed class RecordingMediator : IChatTextMediator
     {
+        public event EventHandler? DialogueObserved;
+        public event EventHandler<DialogueOrderEventArgs>? DialogueConfirmed;
+        public event EventHandler<DialogueOrderEventArgs>? NoDialogueConfirmed;
+        public event EventHandler? DialogueDetectionUnavailable;
         public ConcurrentQueue<string> Messages { get; } = new();
         public ConcurrentQueue<string> DisplayTexts { get; } = new();
         public ConcurrentQueue<long> DisplayOrders { get; } = new();
         public ConcurrentQueue<(string Original, string Translation)> OriginalTranslations { get; } = new();
         public TaskCompletionSource OriginalTranslationPublished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ConcurrentQueue<long> NoDialogueConfirmedOrders { get; } = new();
+        public ConcurrentQueue<long> DialogueConfirmationOrders { get; } = new();
+        public TaskCompletionSource<long> NoDialogueConfirmedTask { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void NotifyDialogueObserved() => DialogueObserved?.Invoke(this, EventArgs.Empty);
+
+        public void NotifyDialogueConfirmed(long translationOrder)
+        {
+            DialogueConfirmationOrders.Enqueue(translationOrder);
+            DialogueConfirmed?.Invoke(this, new DialogueOrderEventArgs(translationOrder));
+        }
+
+        public void NotifyNoDialogueConfirmed(long latestTranslationOrder)
+        {
+            NoDialogueConfirmedOrders.Enqueue(latestTranslationOrder);
+            NoDialogueConfirmedTask.TrySetResult(latestTranslationOrder);
+            NoDialogueConfirmed?.Invoke(this, new DialogueOrderEventArgs(latestTranslationOrder));
+        }
+
+        public void NotifyDialogueDetectionUnavailable() =>
+            DialogueDetectionUnavailable?.Invoke(this, EventArgs.Empty);
 
         public void SendText(string text, bool successful)
         {

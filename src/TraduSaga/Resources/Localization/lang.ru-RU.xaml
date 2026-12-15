@@ -102,6 +102,7 @@
     <system:String x:Key="Str.AppearanceSettings.Right">Выравнивать текст по правому краю</system:String>
     <system:String x:Key="Str.AppearanceSettings.Justify">Выравнивать текст по ширине</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Автоочистка окна</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoHideWhenNoDialogue">Скрывать окно, когда диалог не обнаружен</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">после бездействия</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">мс</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Окно перевода</system:String>

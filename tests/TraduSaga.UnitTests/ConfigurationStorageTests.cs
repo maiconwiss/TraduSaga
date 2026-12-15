@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using TraduSaga.Configuration;
 using TraduSaga.Infrastructure.Encryption;
@@ -38,6 +40,61 @@ public class ConfigurationStorageTests
         Assert.Equal(saved.Translator, restored.Translator);
         Assert.Equal(ProviderConsentState.Granted, restored.DeeplConsent);
         Assert.Equal("test-secret", restored.DeeplApiKey);
+    }
+
+    [Fact]
+    public void LoadConfiguration_RoundTripsAutomaticDialogueHidingPreference()
+    {
+        using var directory = new TemporaryDirectory();
+        var settingsPath = Path.Combine(directory.Path, "settings");
+        var protection = new IdentityDataProtectionService();
+        var secrets = new TestSecretStore();
+        var saved = ChatWindowConfiguration.Default;
+        var storage = CreateChatWindowStorage(saved, settingsPath, protection, secrets);
+
+        Assert.True(storage.LoadConfiguration());
+        saved.AutoHideWhenNoDialogueEnabled = false;
+        storage.SaveConfiguration();
+
+        var restored = ChatWindowConfiguration.Default;
+        var restoredStorage = CreateChatWindowStorage(restored, settingsPath, protection, secrets);
+        Assert.True(restoredStorage.LoadConfiguration());
+
+        Assert.False(restored.AutoHideWhenNoDialogueEnabled);
+    }
+
+    [Fact]
+    public void LoadConfiguration_OldChatSettingsDefaultAutoHideAndPreserveExistingValues()
+    {
+        using var directory = new TemporaryDirectory();
+        var settingsPath = Path.Combine(directory.Path, "settings");
+        var protection = new IdentityDataProtectionService();
+        var secrets = new TestSecretStore();
+        var saved = ChatWindowConfiguration.Default;
+        saved.AutoHideWhenNoDialogueEnabled = false;
+        saved.FontSize = 32;
+        var storage = CreateChatWindowStorage(saved, settingsPath, protection, secrets);
+        Assert.True(storage.LoadConfiguration());
+        storage.SaveConfiguration();
+
+        var serializedSettings = File.ReadAllBytes(settingsPath);
+        var settingsXml = XDocument.Parse(Encoding.UTF8.GetString(serializedSettings, 5,
+            serializedSettings.Length - 5));
+        settingsXml.Descendants()
+            .Where(element => element.Name.LocalName == nameof(ChatWindowConfiguration.AutoHideWhenNoDialogueEnabled))
+            .Remove();
+        var legacyPayload = Encoding.UTF8.GetBytes(settingsXml.ToString(SaveOptions.DisableFormatting));
+        var legacySettings = new byte[5 + legacyPayload.Length];
+        Buffer.BlockCopy(serializedSettings, 0, legacySettings, 0, 5);
+        Buffer.BlockCopy(legacyPayload, 0, legacySettings, 5, legacyPayload.Length);
+        File.WriteAllBytes(settingsPath, legacySettings);
+
+        var restored = ChatWindowConfiguration.Default;
+        var restoredStorage = CreateChatWindowStorage(restored, settingsPath, protection, secrets);
+        Assert.True(restoredStorage.LoadConfiguration());
+
+        Assert.True(restored.AutoHideWhenNoDialogueEnabled);
+        Assert.Equal(32, restored.FontSize);
     }
 
     [Fact]
@@ -90,6 +147,19 @@ public class ConfigurationStorageTests
         return storage;
     }
 
+    private static ConfigurationStorage CreateChatWindowStorage(
+        ChatWindowConfiguration configuration,
+        string settingsPath,
+        IDataProtectionService protection,
+        ISecretStore secretStore)
+    {
+        var storage = new ConfigurationStorage(
+            new TestServiceProvider(configuration), protection, secretStore,
+            NullLogger<ConfigurationStorage>.Instance, settingsPath);
+        storage.RegisterConfiguration<ChatWindowConfiguration>();
+        return storage;
+    }
+
     private sealed class IdentityDataProtectionService : IDataProtectionService
     {
         public byte[] Protect(byte[] plaintext, string purpose) => plaintext;
@@ -110,14 +180,14 @@ public class ConfigurationStorageTests
 
     private sealed class TestServiceProvider : IServiceProvider
     {
-        private readonly TranslationConfiguration _configuration;
+        private readonly object _configuration;
 
-        public TestServiceProvider(TranslationConfiguration configuration)
+        public TestServiceProvider(object configuration)
         {
             _configuration = configuration;
         }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(TranslationConfiguration)
+        public object? GetService(Type serviceType) => serviceType.IsInstanceOfType(_configuration)
             ? _configuration
             : null;
     }

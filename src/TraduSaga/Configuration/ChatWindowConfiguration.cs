@@ -41,6 +41,12 @@ namespace TraduSaga.Configuration
             set => SetProperty(ref _translationBorderEnabled, value);
         }
 
+        public bool AutoHideWhenNoDialogueEnabled
+        {
+            get => _autoHideWhenNoDialogueEnabled;
+            set => SetProperty(ref _autoHideWhenNoDialogueEnabled, value);
+        }
+
         public bool TranslationRoundedCornersEnabled
         {
             get => _translationRoundedCornersEnabled;
@@ -185,6 +191,7 @@ namespace TraduSaga.Configuration
         private Color _fontColor = Color.FromRgb(255, 255, 255);
         private Color _translationBorderColor = Color.FromRgb(255, 255, 255);
         private bool _translationBorderEnabled;
+        private bool _autoHideWhenNoDialogueEnabled = true;
         private bool _translationRoundedCornersEnabled;
         private int _translationCornerRadius = 8;
         private int _translationPadding = 10;

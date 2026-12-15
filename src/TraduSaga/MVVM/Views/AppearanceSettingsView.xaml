@@ -100,6 +100,10 @@
                         </StackPanel>
                         <StackPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Vertical">
                             <StackPanel Margin="0,0,0,16" Orientation="Horizontal">
+                                <ToggleButton IsChecked="{Binding Model.AutoHideWhenNoDialogueEnabled, Mode=TwoWay}" Style="{StaticResource PrimaryToggleButton}" />
+                                <Label Content="{DynamicResource Str.AppearanceSettings.AutoHideWhenNoDialogue}" Style="{StaticResource ControlCaptionLabel}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,16" Orientation="Horizontal">
                                 <ToggleButton
                                     x:Name="ExcludeFromCaptueToggle"
                                     IsChecked="{Binding Model.ExcludeFromCaptue}"

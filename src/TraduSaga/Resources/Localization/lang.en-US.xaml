@@ -101,6 +101,7 @@
     <system:String x:Key="Str.AppearanceSettings.Right">Align Text Right</system:String>
     <system:String x:Key="Str.AppearanceSettings.Justify">Align Text Justify</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Auto clear window</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoHideWhenNoDialogue">Hide window when no dialogue is detected</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">after inactivity</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Translation box</system:String>

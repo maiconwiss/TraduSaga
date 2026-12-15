@@ -99,6 +99,7 @@
     <system:String x:Key="Str.AppearanceSettings.Right">Alinhar o texto à direita</system:String>
     <system:String x:Key="Str.AppearanceSettings.Justify">Justificar o texto</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">Limpar a janela automaticamente</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoHideWhenNoDialogue">Ocultar janela sem diálogo</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">após o período sem atividade</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">Caixa de tradução</system:String>
