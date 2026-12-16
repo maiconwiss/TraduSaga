@@ -12,6 +12,7 @@ using TraduSaga.HotKeys;
 using TraduSaga.Infrastructure;
 using TraduSaga.Infrastructure.Constants;
 using TraduSaga.MVVM.Models;
+using TraduSaga.Processing.Interfaces;
 using TraduSaga.Services;
 using TraduSaga.Utils;
 using RelayCommand = Microsoft.Toolkit.Mvvm.Input.RelayCommand;
@@ -23,8 +24,17 @@ namespace TraduSaga.MVVM.ViewModels
         public ChatWindowModel Model { get; set; }
         public bool ChatWindowIsVisible
         {
-            get => _chatWindowIsVisible;
-            set => SetProperty(ref _chatWindowIsVisible, value);
+            get => _overlayVisibility.IsVisible;
+            set
+            {
+                if (value == _overlayVisibility.IsVisible)
+                {
+                    return;
+                }
+
+                _overlayVisibility.SetVisibility(value);
+                OnPropertyChanged();
+            }
         }
 
         public ICommand ShowHideSettingsCommand => new RelayCommand(OnShowHideSettings);
@@ -37,7 +47,7 @@ namespace TraduSaga.MVVM.ViewModels
         public string UpdateNoticeText => _updateNoticeState.GetText(
             LocalizationManager.GetValue("Str.Update.Available", true) ?? "Update available: {0} → {1}");
 
-        private bool _chatWindowIsVisible = true;
+        private readonly DialogueOverlayVisibilityController _overlayVisibility = new();
         private readonly UpdateNoticeState _updateNoticeState = new UpdateNoticeState(Global.GetVersion());
 
         private readonly DialogService _dialogService;
@@ -65,6 +75,11 @@ namespace TraduSaga.MVVM.ViewModels
             hotKeysManager.WindowStyleChangeKeyPressed += HotKeysManagerOnWindowStyleChangeKeyPressed;
             chatTextMediator.TextRaised += ChatTextMediatorOnTextRaised;
             chatTextMediator.ClearTextsRaised += ChatTextMediatorOnClearTextsRaised;
+            chatTextMediator.DialogueObserved += ChatTextMediatorOnDialogueObserved;
+            chatTextMediator.DialogueConfirmed += ChatTextMediatorOnDialogueConfirmed;
+            chatTextMediator.NoDialogueConfirmed += ChatTextMediatorOnNoDialogueConfirmed;
+            chatTextMediator.DialogueDetectionUnavailable += ChatTextMediatorOnDialogueDetectionUnavailable;
+            Model.Configuration.PropertyChanged += ChatConfigurationOnPropertyChanged;
             Model.ChatFirstItemsRemoved += ModelOnChatFirstItemsRemoved;
             LocalizationManager.CultureChanged += LocalizationManagerOnCultureChanged;
         }
@@ -78,6 +93,9 @@ namespace TraduSaga.MVVM.ViewModels
         {
             if (e.TextType == TextTypes.Translation)
             {
+                var wasVisible = ChatWindowIsVisible;
+                _overlayVisibility.TranslationPublished(Model.Configuration.AutoHideWhenNoDialogueEnabled, e.Order);
+                NotifyChatWindowVisibilityChanged(wasVisible);
                 if (e.Order.HasValue)
                 {
                     Model.AddTranslation(e.Text, e.Order.Value);
@@ -90,6 +108,49 @@ namespace TraduSaga.MVVM.ViewModels
             }
 
             Model.AddChatItem(e.Text, e.TextType);
+        }
+
+        private void ChatTextMediatorOnDialogueObserved(object sender, EventArgs e)
+        {
+            _overlayVisibility.ObserveDialogue();
+        }
+
+        private void ChatTextMediatorOnDialogueConfirmed(object sender, DialogueOrderEventArgs e)
+        {
+            _overlayVisibility.ConfirmDialogue(e.TranslationOrder);
+        }
+
+        private void ChatTextMediatorOnNoDialogueConfirmed(object sender, DialogueOrderEventArgs e)
+        {
+            var wasVisible = ChatWindowIsVisible;
+            _overlayVisibility.ObserveNoDialogue(Model.Configuration.AutoHideWhenNoDialogueEnabled,
+                e.TranslationOrder);
+            NotifyChatWindowVisibilityChanged(wasVisible);
+        }
+
+        private void ChatTextMediatorOnDialogueDetectionUnavailable(object sender, EventArgs e)
+        {
+            _overlayVisibility.ObserveUnknown();
+        }
+
+        private void ChatConfigurationOnPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ChatWindowConfiguration.AutoHideWhenNoDialogueEnabled))
+            {
+                return;
+            }
+
+            var wasVisible = ChatWindowIsVisible;
+            _overlayVisibility.AutoHideSettingChanged(Model.Configuration.AutoHideWhenNoDialogueEnabled);
+            NotifyChatWindowVisibilityChanged(wasVisible);
+        }
+
+        private void NotifyChatWindowVisibilityChanged(bool wasVisible)
+        {
+            if (wasVisible != ChatWindowIsVisible)
+            {
+                OnPropertyChanged(nameof(ChatWindowIsVisible));
+            }
         }
 
         private void ChatTextMediatorOnClearTextsRaised(object sender, EventArgs e)
@@ -226,15 +287,11 @@ namespace TraduSaga.MVVM.ViewModels
 
         private void OnShowHideChat()
         {
-            ChatWindowIsVisible = !ChatWindowIsVisible;
-            if (ChatWindowIsVisible)
-            {
-                Model.StartTranslation();
-            }
-            else
-            {
-                Model.EndTranslation();
-            }
+            var autoHideEnabled = Model.Configuration.AutoHideWhenNoDialogueEnabled;
+            var wasVisible = ChatWindowIsVisible;
+            _overlayVisibility.ApplyVisibilityShortcut(autoHideEnabled,
+                Model.StartTranslation, Model.EndTranslation);
+            NotifyChatWindowVisibilityChanged(wasVisible);
         }
 
         public void ShowStartupHelp()

@@ -101,6 +101,7 @@
     <system:String x:Key="Str.AppearanceSettings.Right">右对齐</system:String>
     <system:String x:Key="Str.AppearanceSettings.Justify">两端对齐</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts">自动清屏</system:String>
+    <system:String x:Key="Str.AppearanceSettings.AutoHideWhenNoDialogue">未检测到对话时隐藏窗口</system:String>
     <system:String x:Key="Str.AppearanceSettings.AutoClearTexts2">消失时间</system:String>
     <system:String x:Key="Str.AppearanceSettings.Ms">ms</system:String>
     <system:String x:Key="Str.AppearanceSettings.TranslationBox">翻译窗口</system:String>

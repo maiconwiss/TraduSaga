@@ -170,6 +170,7 @@ namespace TraduSaga.Processing
             IterationType lastIterationType = IterationType.None;
             bool sequentialText = false;
             var progressiveCandidate = new ProgressiveTextCandidate<TextDetectionResult>();
+            var dialogueAbsenceTracker = new DialogueAbsenceTracker();
             var processingStopwatch = Stopwatch.StartNew();
             TextDetectionResult readyCandidate = null;
             Guid readyCandidateIterationId = Guid.Empty;
@@ -177,6 +178,34 @@ namespace TraduSaga.Processing
             int clearTextDelayMs = _textProcessingConfiguration.AutoClearTexts
                 ? (int)_textProcessingConfiguration.AutoClearTextsDelayMs * -1
                 : int.MaxValue * -1;
+
+            void ObserveNoDialogue()
+            {
+                if (dialogueAbsenceTracker.ObserveNoDialogue(processingStopwatch.Elapsed))
+                {
+                    progressiveCandidate.DiscardPending();
+                    pendingIterationId = Guid.Empty;
+                    readyCandidate = null;
+                    readyCandidateIterationId = Guid.Empty;
+                    _chatTextMediator.NotifyNoDialogueConfirmed(GetLatestTranslationOrder());
+                }
+            }
+
+            void ObserveDialogue()
+            {
+                if (dialogueAbsenceTracker.ObserveDialogue())
+                {
+                    _chatTextMediator.NotifyDialogueObserved();
+                }
+            }
+
+            void ObserveUnknownDialogueState()
+            {
+                if (dialogueAbsenceTracker.ObserveUnknown())
+                {
+                    _chatTextMediator.NotifyDialogueDetectionUnavailable();
+                }
+            }
 
             TextDetectionResult GetSecondaryCheckText(byte[] screen)
             {
@@ -256,6 +285,7 @@ namespace TraduSaga.Processing
                     {
                         if (!EnginesEnsureActual())
                         {
+                            ObserveUnknownDialogueState();
                             continue;
                         }
 
@@ -279,6 +309,7 @@ namespace TraduSaga.Processing
                             if (!_dialogueVisualResidualFilter.IsSameVisibleDialogueResidual(readyCandidate))
                             {
                                 var translationOrder = NextTranslationOrder();
+                                _chatTextMediator.NotifyDialogueConfirmed(translationOrder);
                                 activeTranslationTasks.Add(TranslateTextAsync(readyCandidate.Text, readyCandidateIterationId,
                                     readyCandidate.SpeakerText, cancellationToken, translationOrder, readyCandidate));
                             }
@@ -297,7 +328,13 @@ namespace TraduSaga.Processing
                         lastIterationType = IterationType.Short;
                         if (primaryDetected.ValidityScore == 0)
                         {
+                            ObserveNoDialogue();
                             continue;
+                        }
+
+                        if (primaryDetected.ValidityScore > MIN_SCORE_THRESHOLD)
+                        {
+                            ObserveDialogue();
                         }
 
                         if (progressiveCandidate.IsDuplicateOfConfirmed(primaryDetected.ValidatedText))
@@ -313,6 +350,11 @@ namespace TraduSaga.Processing
                             && candidateUpdate.Status == ProgressiveTextCandidateStatus.Pending;
                         if (candidateUpdate.Status == ProgressiveTextCandidateStatus.Ignored)
                         {
+                            if (primaryDetected.ValidityScore <= MIN_SCORE_THRESHOLD)
+                            {
+                                ObserveNoDialogue();
+                            }
+
                             continue;
                         }
 
@@ -323,6 +365,7 @@ namespace TraduSaga.Processing
                                 if (!_dialogueVisualResidualFilter.IsSameVisibleDialogueResidual(candidateUpdate.Result))
                                 {
                                     var translationOrder = NextTranslationOrder();
+                                    _chatTextMediator.NotifyDialogueConfirmed(translationOrder);
                                     activeTranslationTasks.Add(TranslateTextAsync(candidateUpdate.Result.Text, pendingIterationId,
                                         candidateUpdate.Result.SpeakerText, cancellationToken, translationOrder, candidateUpdate.Result));
                                 }
@@ -386,6 +429,7 @@ namespace TraduSaga.Processing
                         TextDetectionResult bestDetected = GetBestDetectionResult(detectedResults, 3);
                         if (bestDetected.ValidityScore <= MIN_SCORE_THRESHOLD)
                         {
+                            ObserveNoDialogue();
                             if (newCandidateStarted)
                             {
                                 progressiveCandidate.DiscardPending();
@@ -395,6 +439,8 @@ namespace TraduSaga.Processing
                             sequentialText = false;
                             continue;
                         }
+
+                        ObserveDialogue();
 
                         var bestIsCached = _textResultCacheService.IsCached(bestDetected.Text, bestDetected.ValidityScore, sequentialText,
                             bestDetected.Language.Asian, out iterationId);
@@ -421,6 +467,7 @@ namespace TraduSaga.Processing
                 }
                 catch (CaptureException ex)
                 {
+                    ObserveUnknownDialogueState();
                     if (lastIterationType == IterationType.None)
                     {
                         _chatTextMediator.SendText($"Failed to capture screen ({ex.Message})", false);
@@ -435,15 +482,18 @@ namespace TraduSaga.Processing
                 }
                 catch (TranslationException ex)
                 {
+                    ObserveUnknownDialogueState();
                     _chatTextMediator.SendText(ex.Message, false);
                 }
                 catch (AggregateException ex) when (ex.InnerException is TextDetectionException innerEx)
                 {
+                    ObserveUnknownDialogueState();
                     _chatTextMediator.SendText($"Text detection is failed ({innerEx.SourceOCREngineType.Name})", false);
                     _logger.LogError(ex, $"Unexpected error during text detection ({innerEx.SourceOCREngineType})");
                 }
                 catch (Exception ex)
                 {
+                    ObserveUnknownDialogueState();
                     _chatTextMediator.SendText($"{_translatorContext.Translator.GetType().Name} failed. Try to change translator, use a proxy or switch VPN location.", false);
                     _logger.LogError(ex, $"Processing iteration failed due to unknown error");
                 }
@@ -518,6 +568,14 @@ namespace TraduSaga.Processing
             {
                 _latestConfirmedTranslationOrder = ++_translationOrder;
                 return _latestConfirmedTranslationOrder;
+            }
+        }
+
+        private long GetLatestTranslationOrder()
+        {
+            lock (_translationOrderLock)
+            {
+                return _translationOrder;
             }
         }
 
