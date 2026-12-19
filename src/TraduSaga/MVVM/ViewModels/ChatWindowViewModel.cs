@@ -188,7 +188,11 @@ namespace TraduSaga.MVVM.ViewModels
         {
             if (Model.TranslationIsRunning)
             {
+                var autoHideEnabled = Model.Configuration.AutoHideWhenNoDialogueEnabled;
+                var wasVisible = ChatWindowIsVisible;
+                _overlayVisibility.HideForTranslationStop(autoHideEnabled);
                 Model.EndTranslation();
+                NotifyChatWindowVisibilityChanged(wasVisible);
             }
             else
             {
