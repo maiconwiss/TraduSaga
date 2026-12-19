@@ -108,5 +108,13 @@ namespace TraduSaga.MVVM.Models
         {
             IsVisible = isVisible;
         }
+
+        public void HideForTranslationStop(bool autoHideEnabled)
+        {
+            if (autoHideEnabled)
+            {
+                IsVisible = false;
+            }
+        }
     }
 }
