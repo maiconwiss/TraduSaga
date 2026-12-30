@@ -92,6 +92,19 @@ public sealed class DialogueAutoHideTests
     }
 
     [Fact]
+    public void StoppingTranslationHidesOnlyWhenAutomaticHidingIsEnabled()
+    {
+        var enabled = new DialogueOverlayVisibilityController();
+        var disabled = new DialogueOverlayVisibilityController();
+
+        enabled.HideForTranslationStop(autoHideEnabled: true);
+        disabled.HideForTranslationStop(autoHideEnabled: false);
+
+        Assert.False(enabled.IsVisible);
+        Assert.True(disabled.IsVisible);
+    }
+
+    [Fact]
     public void LateTranslationFromBeforeAbsenceDoesNotReopenTheWindow()
     {
         var controller = new DialogueOverlayVisibilityController();
