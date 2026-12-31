@@ -76,6 +76,6 @@ Consulte [CONTRIBUTING.md](CONTRIBUTING.md). O build usa .NET 8 e os arquivos `p
 
 ## Downloads
 
-Baixe a versão **TraduSaga 1.3.0 para Windows x64** pela [release no GitHub](https://github.com/maiconwiss/TraduSaga/releases/tag/v1.3.0) ou diretamente pelo [arquivo ZIP](https://github.com/maiconwiss/TraduSaga/releases/download/v1.3.0/TraduSaga-1.3.0-win-x64.zip).
+Baixe a versão **TraduSaga 1.3.1 para Windows x64** pela [release no GitHub](https://github.com/maiconwiss/TraduSaga/releases/tag/v1.3.1) ou diretamente pelo [arquivo ZIP](https://github.com/maiconwiss/TraduSaga/releases/download/v1.3.1/TraduSaga-1.3.1-win-x64.zip).
 
-SHA-256 do ZIP: `BE2FD2E7A68ABB063FA0DFEF52673EE5C683C68A89BDCAA617DDFF7C9C4D1640`.
+SHA-256 do ZIP: `37A91C70DC555833BF3707C2703EC670803157979BA03F0BC63CA25F05B38609`.
